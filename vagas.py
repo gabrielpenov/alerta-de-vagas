@@ -7,246 +7,41 @@ from datetime import datetime
 import anthropic
 import requests
 
-# Cada empresa é uma ficha: o nome pra mostrar, o sistema de vagas que
-# ela usa ("fonte") e o identificador dela nesse sistema.
-empresas = [
-    # Bancos
-    {"nome": "Itaú", "fonte": "gupy", "id": "vemproitau"},
-    # O Santander bloqueia as máquinas do GitHub (erro 429), então ele só
-    # roda quando você roda o script no seu computador.
-    {"nome": "Santander", "fonte": "workday", "id": "santander", "so_no_computador": True},
-    {"nome": "BTG Pactual", "fonte": "greenhouse", "id": "btgpactual"},
-    {"nome": "XP", "fonte": "greenhouse", "id": "xpinc"},
-    {"nome": "C6 Bank", "fonte": "greenhouse", "id": "c6bank"},
-    {"nome": "Inter", "fonte": "greenhouse", "id": "inter"},
-    {"nome": "Banco Pan", "fonte": "greenhouse", "id": "bancopan"},
-    {"nome": "Banco BV", "fonte": "lever", "id": "bv"},
-    {"nome": "Nubank", "fonte": "ashby", "id": "nubank"},
-    {"nome": "Sicredi", "fonte": "gupy", "id": "sicredi"},
-    {"nome": "PagBank", "fonte": "gupy", "id": "pagseguro"},
-    {"nome": "Creditas", "fonte": "gupy", "id": "creditas"},
-    # Pagamentos e fintechs
-    {"nome": "Getnet", "fonte": "greenhouse", "id": "getnet"},
-    {"nome": "Stone", "fonte": "greenhouse", "id": "stone"},
-    {"nome": "EBANX", "fonte": "greenhouse", "id": "ebanx"},
-    {"nome": "Neon", "fonte": "lever", "id": "neon"},
-    {"nome": "Serasa Experian", "fonte": "smartrecruiters", "id": "experian"},
-    # Tecnologia e outras grandes
-    {"nome": "iFood", "fonte": "greenhouse", "id": "ifoodcarreiras"},
-    {"nome": "QuintoAndar", "fonte": "greenhouse", "id": "quintoandar"},
-    {"nome": "VTEX", "fonte": "greenhouse", "id": "vtex"},
-    {"nome": "Wildlife", "fonte": "greenhouse", "id": "wildlifestudios"},
-    {"nome": "CI&T", "fonte": "lever", "id": "ciandt"},
-    {"nome": "Localiza", "fonte": "gupy", "id": "localiza"},
-    {"nome": "Ambev", "fonte": "gupy", "id": "ambev"},
-    {"nome": "Wellhub (Gympass)", "fonte": "greenhouse", "id": "gympass"},
-    {"nome": "Globo", "fonte": "gupy", "id": "globo"},
-    {"nome": "Grupo Boticário", "fonte": "gupy", "id": "grupoboticario"},
-    {"nome": "Vivo", "fonte": "gupy", "id": "vivo"},
-    {"nome": "Stefanini", "fonte": "gupy", "id": "stefanini"},
-    {"nome": "Renner", "fonte": "gupy", "id": "renner"},
-    {"nome": "WEG", "fonte": "gupy", "id": "weg"},
-    # Bancos, seguros e previdência
-    {"nome": "Banco Mercantil", "fonte": "gupy", "id": "mercantil"},
-    {"nome": "Unicred", "fonte": "gupy", "id": "unicred"},
-    {"nome": "Brasilprev", "fonte": "gupy", "id": "brasilprev"},
-    {"nome": "Porto", "fonte": "gupy", "id": "porto"},
-    {"nome": "Tokio Marine", "fonte": "gupy", "id": "tokiomarine"},
-    {"nome": "Asaas", "fonte": "gupy", "id": "asaas"},
-    # Saúde e varejo
-    {"nome": "RD Saúde (Raia Drogasil)", "fonte": "gupy", "id": "rdsaude-corporativo"},
-    {"nome": "Hapvida", "fonte": "gupy", "id": "hapvidandi"},
-    {"nome": "C&A", "fonte": "gupy", "id": "cea"},
-    {"nome": "Eurofarma", "fonte": "gupy", "id": "eurofarma"},
-    {"nome": "Cristália", "fonte": "gupy", "id": "cristalia"},
-    # Indústria, energia e telecom
-    {"nome": "Suzano", "fonte": "gupy", "id": "suzano"},
-    {"nome": "CSN", "fonte": "gupy", "id": "csn"},
-    {"nome": "Usiminas", "fonte": "gupy", "id": "usiminas"},
-    {"nome": "Tupy", "fonte": "gupy", "id": "tupy"},
-    {"nome": "Ipiranga", "fonte": "gupy", "id": "ipiranga"},
-    {"nome": "Mondelez", "fonte": "gupy", "id": "mondelez"},
-    {"nome": "Algar", "fonte": "gupy", "id": "algar"},
-    # Mobilidade e imóveis
-    {"nome": "Movida", "fonte": "gupy", "id": "movida"},
-    {"nome": "Unidas", "fonte": "gupy", "id": "unidas"},
-    {"nome": "Kovi", "fonte": "gupy", "id": "kovi"},
-    {"nome": "Cyrela", "fonte": "gupy", "id": "cyrela"},
-    {"nome": "Tenda", "fonte": "gupy", "id": "tenda"},
-    # Mídia e educação
-    {"nome": "UOL", "fonte": "gupy", "id": "uol"},
-    {"nome": "Estadão", "fonte": "gupy", "id": "estadao"},
-    {"nome": "Afya", "fonte": "gupy", "id": "afya"},
-    {"nome": "YDUQS", "fonte": "gupy", "id": "yduqs"},
-    {"nome": "Cogna", "fonte": "gupy", "id": "cogna"},
-    {"nome": "Arco Educação", "fonte": "greenhouse", "id": "arcoeducacao"},
-    # Internacionais que contratam remoto (servem pro perfil Internacional)
-    {"nome": "Canonical (Ubuntu)", "fonte": "greenhouse", "id": "canonical"},
-    {"nome": "GitLab", "fonte": "greenhouse", "id": "gitlab"},
-    {"nome": "Grafana Labs", "fonte": "greenhouse", "id": "grafanalabs"},
-    {"nome": "Elastic", "fonte": "greenhouse", "id": "elastic"},
-    {"nome": "Cloudflare", "fonte": "greenhouse", "id": "cloudflare"},
-    {"nome": "Datadog", "fonte": "greenhouse", "id": "datadog"},
-    {"nome": "MongoDB", "fonte": "greenhouse", "id": "mongodb"},
-    {"nome": "Twilio", "fonte": "greenhouse", "id": "twilio"},
-    {"nome": "Okta", "fonte": "greenhouse", "id": "okta"},
-    {"nome": "Mozilla", "fonte": "greenhouse", "id": "mozilla"},
-    {"nome": "Wikimedia", "fonte": "greenhouse", "id": "wikimedia"},
-    {"nome": "Netlify", "fonte": "greenhouse", "id": "netlify"},
-    {"nome": "Typeform", "fonte": "greenhouse", "id": "typeform"},
-    {"nome": "CircleCI", "fonte": "greenhouse", "id": "circleci"},
-    {"nome": "JetBrains", "fonte": "greenhouse", "id": "jetbrains"},
-    {"nome": "Celonis", "fonte": "greenhouse", "id": "celonis"},
-    {"nome": "SumUp", "fonte": "greenhouse", "id": "sumup"},
-    {"nome": "Wise", "fonte": "greenhouse", "id": "wise"},
-    {"nome": "N26", "fonte": "greenhouse", "id": "n26"},
-    {"nome": "Bitpanda", "fonte": "greenhouse", "id": "bitpanda"},
-    {"nome": "Feedzai", "fonte": "greenhouse", "id": "feedzai"},
-    {"nome": "Sword Health", "fonte": "greenhouse", "id": "swordhealth"},
-    {"nome": "Wizeline", "fonte": "greenhouse", "id": "wizeline"},
-    {"nome": "Toptal", "fonte": "lever", "id": "toptal"},
-    {"nome": "PostHog", "fonte": "ashby", "id": "posthog"},
-    {"nome": "Supabase", "fonte": "ashby", "id": "supabase"},
-    {"nome": "n8n", "fonte": "ashby", "id": "n8n"},
-    {"nome": "Sentry", "fonte": "ashby", "id": "sentry"},
-    {"nome": "ClickHouse", "fonte": "ashby", "id": "clickhouse"},
-    {"nome": "Linear", "fonte": "ashby", "id": "linear"},
-    {"nome": "Zapier", "fonte": "ashby", "id": "zapier"},
-    {"nome": "Synthesia", "fonte": "ashby", "id": "synthesia"},
-    {"nome": "ElevenLabs", "fonte": "ashby", "id": "elevenlabs"},
-    {"nome": "Metabase", "fonte": "lever", "id": "metabase"},
-    {"nome": "ConsenSys", "fonte": "greenhouse", "id": "consensys"},
-    {"nome": "Kong", "fonte": "ashby", "id": "kong"},
-    {"nome": "Oyster", "fonte": "ashby", "id": "oyster"},
-    {"nome": "ClickUp", "fonte": "ashby", "id": "clickup"},
-    {"nome": "Cohere", "fonte": "ashby", "id": "cohere"},
-    {"nome": "Railway", "fonte": "ashby", "id": "railway"},
-    {"nome": "Sanity", "fonte": "ashby", "id": "sanity"},
-    {"nome": "1Password", "fonte": "ashby", "id": "1password"},
-    {"nome": "Ledger", "fonte": "ashby", "id": "ledger"},
-    {"nome": "OpenAI", "fonte": "ashby", "id": "openai"},
-    {"nome": "Alan", "fonte": "ashby", "id": "alan"},
-    {"nome": "Pennylane", "fonte": "ashby", "id": "pennylane"},
-    {"nome": "Qonto", "fonte": "ashby", "id": "qonto"},
-    {"nome": "Swile", "fonte": "lever", "id": "swile"},
-    {"nome": "Contentsquare", "fonte": "lever", "id": "contentsquare"},
-    {"nome": "Coinbase", "fonte": "greenhouse", "id": "coinbase"},
-    {"nome": "Dataiku", "fonte": "greenhouse", "id": "dataiku"},
-    {"nome": "PlanetScale", "fonte": "greenhouse", "id": "planetscale"},
-    {"nome": "Brave", "fonte": "greenhouse", "id": "brave"},
-    {"nome": "Honeycomb", "fonte": "greenhouse", "id": "honeycomb"},
-    {"nome": "Mirakl", "fonte": "greenhouse", "id": "mirakl"},
-    {"nome": "Turing", "fonte": "greenhouse", "id": "turing"},
-    # Himalayas: site só de vagas remotas, de várias empresas. Cada vaga vem
-    # com o nome da empresa dela.
-    {"nome": "Himalayas", "fonte": "himalayas", "id": "todas"},
-]
+pasta = os.path.dirname(os.path.abspath(__file__))
 
-# Cada perfil é uma busca diferente: um nível (estágio, júnior...) E uma
-# área (TI, design...). A vaga precisa bater nos dois.
-#   "pedacos": basta aparecer em qualquer lugar do título.
-#   "palavras": só vale a palavra inteira ("intern" não pega "internal").
-#   "tipos": alguns sistemas dizem o tipo da vaga, além do título.
-# A área de TI vale pra dois perfis (Brasil e Internacional), então fica
-# separada aqui e os dois usam a mesma lista.
-AREA_TI_PEDACOS = [
-    "software", "desenvolvedor", "desenvolvimento de software",
-    "desenvolvimento de sistemas", "developer", "dados", "analytics",
-    "backend", "back-end", "frontend", "front-end", "fullstack", "full stack",
-    "mobile", "android", "cloud", "devops", "infraestrutura", "sistemas",
-    "segurança da informação", "cyber", "machine learning", "inteligência artificial",
-    "tecnologia", "automation", "automação", "java", "python", "kotlin",
-    "programa de estágio", "programa de trainee",
-]
-AREA_TI_PALAVRAS = ["dev", "sre", "qa", "ios", "ia", "ai", "ti", "it", "bi", "ml", "tech", "data"]
+# As empresas e os perfis ficam em arquivos separados (empresas.json e
+# perfis.json): dá pra adicionar uma empresa ou mudar um perfil sem mexer no
+# código. Cada arquivo tem um "_ajuda" explicando os campos.
 
-perfis = [
-    {
-        "nome": "TI (estágio, trainee, júnior)",
-        "lugar": "brasil",  # só vagas no Brasil
-        # Nome da variável de ambiente com o chat do Telegram que recebe o aviso.
-        "chat": "TELEGRAM_CHAT_ID",
-        # Quem procura vaga, em poucas linhas: é isso que a IA usa pra dar a nota.
-        # EDITE com o seu curso, o que você sabe fazer e o que você quer.
-        "sobre": (
-            "Estudante procurando estágio, trainee ou primeira vaga júnior em TI. "
-            "Interesse principal: engenharia de software e dados. "
-            "Sabe Python (APIs, JSON, SQLite, automação com GitHub Actions) "
-            "e fez um projeto de alerta de vagas com aviso no Telegram. "
-            "Mora em São Paulo; aceita presencial, híbrido ou remoto."
-        ),
-        # "estági" pega estágio; "estagi" pega estagiário(a) e estagio sem acento.
-        "nivel_pedacos": ["estági", "estagi", "internship", "trainee", "júnior", "junior", "entry level"],
-        "nivel_palavras": ["intern", "jr"],
-        "nivel_tipos": ["vacancy_type_internship", "vacancy_type_trainee", "vacancy_type_junior", "intern"],
-        # "programa de estágio/trainee" entra porque os programas grandes
-        # costumam ter vaga de TI mesmo sem dizer no título.
-        "area_pedacos": AREA_TI_PEDACOS,
-        "area_palavras": AREA_TI_PALAVRAS,
-    },
-    {
-        "nome": "Design (júnior, pleno)",
-        "lugar": "brasil",
-        # Se essa variável não existir, o aviso vai pro mesmo chat do perfil de TI.
-        "chat": "TELEGRAM_CHAT_ID_DESIGN",
-        "sobre": (
-            "Pessoa designer procurando vaga júnior ou pleno em design, "
-            "principalmente motion design, design gráfico e UX/UI."
-        ),
-        "nivel_pedacos": ["júnior", "junior", "pleno", "mid-level", "mid level"],
-        "nivel_palavras": ["jr", "pl"],
-        "nivel_tipos": ["vacancy_type_junior"],
-        "area_pedacos": [
-            "design", "motion", "ilustra", "animação", "animacao", "animator",
-            "gráfico", "grafico", "audiovisual", "vídeo", "video", "direção de arte",
-            "diretor de arte", "art director", "criativ", "creative",
-        ],
-        "area_palavras": ["ui", "ux", "arte", "art", "3d"],
-    },
-    {
-        "nome": "Internacional (remoto, TI júnior)",
-        # Só vagas de fora do Brasil, remotas, que aceitam quem está na Europa,
-        # na América Latina ou no mundo todo (veja remoto_internacional).
-        "lugar": "internacional",
-        "chat": "TELEGRAM_CHAT_ID_INTERNACIONAL",
-        # Este arquivo é público no GitHub: não ponha dado pessoal aqui.
-        "sobre": (
-            "Procura estágio ou primeira vaga júnior em TI, 100% remota, numa "
-            "empresa de fora do Brasil. Interesse em engenharia de software e dados. "
-            "Sabe Python (APIs, JSON, SQLite, automação com GitHub Actions)."
-        ),
-        # Vagas em inglês usam outras palavras pra nível de entrada.
-        "nivel_pedacos": ["junior", "júnior", "internship", "trainee", "entry level",
-                          "entry-level", "graduate", "new grad", "estági", "estagi"],
-        "nivel_palavras": ["intern", "jr", "associate"],
-        "nivel_tipos": ["entry-level", "intern", "vacancy_type_internship", "vacancy_type_junior"],
-        "area_pedacos": AREA_TI_PEDACOS + ["engineer", "linux"],
-        "area_palavras": AREA_TI_PALAVRAS,
-    },
-    {
-        "nome": "Design internacional (remoto, júnior/pleno)",
-        "lugar": "internacional",
-        "chat": "TELEGRAM_CHAT_ID_DESIGN",  # vai pra mesma pessoa do Design
-        "sobre": (
-            "Pessoa designer procurando vaga júnior ou pleno, 100% remota, numa "
-            "empresa de fora do Brasil: motion design, design gráfico, produto e UX/UI."
-        ),
-        # Vaga de design em inglês quase nunca diz "mid-level" (pleno): costuma
-        # ser só "Product Designer". Então aceita título sem nível...
-        "sem_nivel_ok": True,
-        # ...mas recusa os que dizem que é sênior ou liderança.
-        "excluir_pedacos": ["senior", "sênior", "lead", "staff", "principal", "head of",
-                            "director", "manager", "expert"],
-        "excluir_palavras": ["sr", "vp"],
-        "nivel_pedacos": ["junior", "júnior", "mid-level", "mid level", "intermediate", "pleno"],
-        "nivel_palavras": ["jr", "mid"],
-        "nivel_tipos": ["entry-level"],
-        # "graphic design" e não só "graphic": "Graphics Engineer" é programação.
-        "area_pedacos": ["design", "motion", "illustrat", "animat", "graphic design", "video",
-                         "art director", "3d"],
-        "area_palavras": ["ui", "ux"],
-    },
-]
+def carregar_empresas():
+    # O empresas.json agrupa por categoria ("Bancos", "Saúde e varejo"...).
+    # Aqui juntamos tudo numa lista só, na mesma ordem do arquivo.
+    with open(os.path.join(pasta, "empresas.json"), encoding="utf-8") as arquivo:
+        grupos = json.load(arquivo)
+    lista = []
+    for nome_grupo, grupo in grupos.items():
+        if nome_grupo.startswith("_"):
+            continue  # "_ajuda" é só explicação
+        lista.extend(grupo)
+    return lista
+
+
+def carregar_perfis():
+    # Cada perfil diz o nome da sua área ("ti", "design"...). Aqui trocamos
+    # esse nome pelas listas de palavras da área (mais as extras do perfil).
+    with open(os.path.join(pasta, "perfis.json"), encoding="utf-8") as arquivo:
+        dados = json.load(arquivo)
+    lista = []
+    for perfil in dados["perfis"]:
+        area = dados["areas"][perfil["area"]]
+        perfil["area_pedacos"] = area["pedacos"] + perfil.get("area_pedacos_extra", [])
+        perfil["area_palavras"] = area["palavras"]
+        lista.append(perfil)
+    return lista
+
+
+empresas = carregar_empresas()
+perfis = carregar_perfis()
 
 # Se o local da vaga tiver algum destes, ela é no Brasil.
 LUGARES_BRASIL = [
@@ -260,7 +55,6 @@ LUGARES_BRASIL = [
 # variável e devolve None se ela não existir.
 TOKEN_TELEGRAM = os.environ.get("TELEGRAM_TOKEN")
 
-pasta = os.path.dirname(os.path.abspath(__file__))
 # O banco SQLite é um arquivo só, na mesma pasta do vagas.py.
 caminho_banco = os.path.join(pasta, "vagas.db")
 
@@ -431,6 +225,7 @@ def buscar_himalayas(id_empresa):
                 "link": vaga["guid"],
                 "tipo": "entry-level" if "entry" in nivel else "",
                 "empresa": f"{vaga['companyName']} (via Himalayas)",
+                "empresa_base": vaga["companyName"],  # pra achar vaga repetida
             })
         cursor = dados.get("nextCursor")
         if not cursor:
@@ -671,6 +466,15 @@ def abrir_banco(caminho=None):
             banco.execute(f"ALTER TABLE vagas ADD COLUMN {coluna}")
         except sqlite3.OperationalError:
             pass
+    # Tabela que conta quantas rodadas seguidas cada empresa deu erro.
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS falhas (
+            empresa     TEXT PRIMARY KEY,
+            seguidas    INTEGER,
+            ultimo_erro TEXT,
+            desde       TEXT
+        )
+    """)
     return banco
 
 
@@ -692,6 +496,70 @@ def marcar_vista(banco, vaga):
     )
 
 
+# ---------- Fonte quebrada ----------
+# Site de vagas muda de formato sem avisar. Se uma empresa der erro
+# LIMITE_FALHAS rodadas seguidas, o bot avisa uma vez; quando ela voltar a
+# funcionar, avisa de novo.
+
+LIMITE_FALHAS = 3
+
+
+def registrar_falha(banco, nome, erro):
+    # Devolve quantas rodadas seguidas essa empresa já falhou.
+    linha = banco.execute("SELECT seguidas FROM falhas WHERE empresa = ?", (nome,)).fetchone()
+    if linha is None:
+        banco.execute("INSERT INTO falhas VALUES (?, 1, ?, ?)",
+                      (nome, str(erro)[:200], datetime.now().isoformat(timespec="seconds")))
+        return 1
+    banco.execute("UPDATE falhas SET seguidas = seguidas + 1, ultimo_erro = ? WHERE empresa = ?",
+                  (str(erro)[:200], nome))
+    return linha[0] + 1
+
+
+def registrar_sucesso(banco, nome):
+    # Zera a contagem e devolve quantas falhas seguidas ela tinha antes.
+    linha = banco.execute("SELECT seguidas FROM falhas WHERE empresa = ?", (nome,)).fetchone()
+    if linha is None:
+        return 0
+    banco.execute("DELETE FROM falhas WHERE empresa = ?", (nome,))
+    return linha[0]
+
+
+def avisar(texto):
+    # Aviso de manutenção: vai pro seu chat. Se o Telegram falhar, só mostra.
+    print("->", texto)
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+    if TOKEN_TELEGRAM and chat_id:
+        try:
+            enviar_telegram(chat_id, texto)
+        except Exception as erro:
+            print("-> erro ao avisar no Telegram:", erro)
+
+
+# ---------- Vaga repetida ----------
+# O Himalayas junta vagas de muitas empresas, então a mesma vaga pode vir
+# pelo site da empresa E pelo Himalayas. Pra comparar, tiramos maiúsculas,
+# espaços, pontuação e o que está entre parênteses: "Canonical (Ubuntu)"
+# e "Canonical" viram a mesma coisa.
+
+def normalizar(texto):
+    texto = re.sub(r"\(.*?\)", "", (texto or "").lower())
+    return re.sub(r"[^a-z0-9à-ú]+", "", texto)
+
+
+def ja_tem_igual_no_banco(banco, perfil_nome, empresa_base, titulo):
+    # Procura no banco uma vaga do mesmo perfil, com o mesmo título e da
+    # mesma empresa (vinda de qualquer fonte, em rodadas anteriores).
+    linhas = banco.execute(
+        "SELECT empresa FROM vagas WHERE perfil = ? AND lower(titulo) = lower(?)",
+        (perfil_nome, titulo.strip()),
+    ).fetchall()
+    for (empresa,) in linhas:
+        if normalizar(empresa) == normalizar(empresa_base):
+            return True
+    return False
+
+
 # ---------- Programa principal ----------
 # Tudo dentro do main() só roda quando você executa o vagas.py. Quando outro
 # arquivo faz "import vagas" (os testes, o resumo, a página), ele só pega
@@ -707,6 +575,10 @@ def main():
     novas = {}
     for perfil in perfis:
         novas[perfil["nome"]] = []
+
+    # (empresa, título) de toda vaga que veio direto do site da empresa nesta
+    # rodada. O Himalayas vem por último e pula o que já estiver aqui.
+    vindas_direto = set()
 
     # 2. Passa por cada empresa (busca uma vez só e testa nos dois perfis)
     for empresa in empresas:
@@ -724,10 +596,25 @@ def main():
             vagas = buscar(empresa["id"])
         except Exception as erro:
             print("Erro ao buscar", empresa["nome"], "-", erro)
+            seguidas = registrar_falha(banco, empresa["nome"], erro)
+            if seguidas == LIMITE_FALHAS:  # avisa uma vez só, na 3ª seguida
+                avisar(f"Atenção: {empresa['nome']} deu erro {seguidas} rodadas seguidas "
+                       f"e pode ter mudado o site. Último erro: {str(erro)[:150]}")
             continue
+
+        if registrar_sucesso(banco, empresa["nome"]) >= LIMITE_FALHAS:
+            avisar(f"{empresa['nome']} voltou a funcionar.")
+
+        if empresa["fonte"] != "himalayas":
+            for vaga in vagas:
+                vindas_direto.add((normalizar(empresa["nome"]), normalizar(vaga["titulo"])))
 
         # 3. Filtra e guarda só as novas
         for vaga in vagas:
+            # Vaga do Himalayas que já veio pelo site da empresa: pula.
+            base = vaga.get("empresa_base")
+            if base and (normalizar(base), normalizar(vaga["titulo"])) in vindas_direto:
+                continue
             for perfil in perfis:
                 if not lugar_ok(vaga, perfil):
                     continue
@@ -739,6 +626,8 @@ def main():
                     continue
                 if chave in chaves_desta_rodada or ja_vista(banco, chave):
                     continue
+                if base and ja_tem_igual_no_banco(banco, perfil["nome"], base, vaga["titulo"]):
+                    continue
                 novas[perfil["nome"]].append({
                     "chave": chave,
                     "perfil": perfil["nome"],
@@ -749,6 +638,8 @@ def main():
                     "nota": None,
                     "motivo": None,
                 })
+
+    banco.commit()  # salva a contagem de falhas
 
     # 4. Mostra na tela e avisa no Telegram, um perfil de cada vez
     for perfil in perfis:

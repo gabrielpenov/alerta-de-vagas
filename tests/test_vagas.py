@@ -276,3 +276,78 @@ def test_perfis_antigos_continuam_iguais_sem_nivel():
     # nível continua de fora.
     assert not vagas.serve_pro_perfil(vaga("Product Designer"), DESIGN)
     assert not vagas.serve_pro_perfil(vaga("Engenheiro de Software"), TI)
+
+
+# ---------- Configuração em JSON ----------
+
+def test_arquivos_json_carregam_certo():
+    assert len(vagas.empresas) > 100
+    assert vagas.empresas[-1]["fonte"] == "himalayas"  # tem que ser o último
+    for empresa in vagas.empresas:
+        assert empresa["fonte"] in vagas.buscadores, empresa
+    for perfil in vagas.perfis:
+        assert perfil["area_pedacos"] and perfil["lugar"] in ("brasil", "internacional")
+
+
+# ---------- Fonte quebrada e vaga repetida ----------
+
+def test_conta_falhas_seguidas_e_zera_quando_volta(tmp_path):
+    banco = vagas.abrir_banco(str(tmp_path / "teste.db"))
+    assert vagas.registrar_falha(banco, "Acme", "erro 1") == 1
+    assert vagas.registrar_falha(banco, "Acme", "erro 2") == 2
+    assert vagas.registrar_falha(banco, "Acme", "erro 3") == 3
+    assert vagas.registrar_sucesso(banco, "Acme") == 3   # tinha 3 falhas
+    assert vagas.registrar_sucesso(banco, "Acme") == 0   # já zerou
+    assert vagas.registrar_falha(banco, "Acme", "de novo") == 1
+
+
+def test_normalizar_junta_nomes_parecidos():
+    assert vagas.normalizar("Canonical (Ubuntu)") == vagas.normalizar("Canonical")
+    assert vagas.normalizar("Junior Developer!") == vagas.normalizar("junior developer")
+    assert vagas.normalizar("Acme") != vagas.normalizar("Acme Labs")
+
+
+def rodar_main(monkeypatch, tmp_path, empresas, buscadores):
+    # Roda o main() inteiro com sites de mentira e um banco temporário.
+    monkeypatch.setattr(vagas, "caminho_banco", str(tmp_path / "teste.db"))
+    monkeypatch.setattr(vagas, "empresas", empresas)
+    monkeypatch.setattr(vagas, "buscadores", buscadores)
+    monkeypatch.setattr(vagas, "TOKEN_TELEGRAM", None)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    vagas.main()
+    banco = vagas.abrir_banco(str(tmp_path / "teste.db"))
+    return banco
+
+
+def test_vaga_do_himalayas_que_ja_veio_da_empresa_nao_repete(monkeypatch, tmp_path):
+    direto = [{"id": 1, "titulo": "Junior Software Engineer", "local": "Home based - Worldwide",
+               "link": "https://a", "tipo": ""}]
+    himalayas = [{"id": "h1", "titulo": "Junior Software Engineer", "local": "Worldwide (remote)",
+                  "link": "https://h", "tipo": "", "empresa": "Acme (via Himalayas)", "empresa_base": "Acme"},
+                 {"id": "h2", "titulo": "Junior Data Engineer", "local": "Worldwide (remote)",
+                  "link": "https://h2", "tipo": "", "empresa": "Outra (via Himalayas)", "empresa_base": "Outra"}]
+    banco = rodar_main(monkeypatch, tmp_path,
+                       [{"nome": "Acme (Labs)", "fonte": "falsa", "id": "x"},
+                        {"nome": "Himalayas", "fonte": "himalayas_falso", "id": "todas"}],
+                       {"falsa": lambda i: direto, "himalayas_falso": lambda i: himalayas})
+    titulos = sorted(t for (t,) in banco.execute("SELECT titulo FROM vagas"))
+    assert titulos == ["Junior Data Engineer", "Junior Software Engineer"]  # sem repetir
+
+
+def test_avisa_uma_vez_quando_a_fonte_quebra(monkeypatch, tmp_path):
+    avisos = []
+    monkeypatch.setattr(vagas, "avisar", avisos.append)
+
+    def quebrada(i):
+        raise ValueError("site mudou")
+
+    for rodada in range(5):
+        rodar_main(monkeypatch, tmp_path, [{"nome": "Acme", "fonte": "falsa", "id": "x"}],
+                   {"falsa": quebrada})
+    assert len(avisos) == 1 and "Acme deu erro 3 rodadas seguidas" in avisos[0]
+
+    # Quando volta a funcionar, avisa que voltou.
+    rodar_main(monkeypatch, tmp_path, [{"nome": "Acme", "fonte": "falsa", "id": "x"}],
+               {"falsa": lambda i: []})
+    assert avisos[-1] == "Acme voltou a funcionar."

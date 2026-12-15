@@ -97,15 +97,22 @@ sqlite3 vagas.db "SELECT empresa, COUNT(*) FROM vagas GROUP BY empresa ORDER BY 
 sqlite3 vagas.db "SELECT titulo, link FROM vagas WHERE empresa = 'Itaú'"
 ```
 
-## Adicionar uma empresa
+## Adicionar uma empresa ou mudar um perfil
 
-Acrescente uma linha na lista `empresas` do `vagas.py`:
+As empresas ficam no `empresas.json`, uma por linha e separadas por grupo. Pra adicionar uma, copie uma linha e troque os dados:
 
-```python
+```json
 {"nome": "Nome da empresa", "fonte": "greenhouse", "id": "nome-no-greenhouse"},
 ```
 
 O `id` é o pedaço do endereço de carreiras. Por exemplo, `boards.greenhouse.io/`**`btgpactual`** ou **`vemproitau`**`.gupy.io`.
+
+Os perfis (nível, área, lugar) ficam no `perfis.json`. Os dois arquivos começam com um `_ajuda` explicando cada campo, e os testes conferem se eles continuam válidos.
+
+## Manutenção automática
+
+- **Fonte quebrada:** se uma empresa der erro 3 rodadas seguidas (porque o site mudou, por exemplo), o bot avisa no Telegram uma vez, e avisa de novo quando ela voltar a funcionar. A contagem fica na tabela `falhas` do banco.
+- **Vaga repetida:** o Himalayas junta vagas de muitas empresas, então a mesma vaga pode chegar pelo site da empresa e pelo Himalayas. O script compara empresa e título e avisa só uma vez.
 
 ## Próximos passos
 
