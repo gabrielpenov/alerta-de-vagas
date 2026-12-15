@@ -11,7 +11,9 @@ import requests
 empresas = [
     # Bancos
     {"nome": "Itaú", "fonte": "gupy", "id": "vemproitau"},
-    {"nome": "Santander", "fonte": "workday", "id": "santander"},
+    # O Santander bloqueia as máquinas do GitHub (erro 429), então ele só
+    # roda quando você roda o script no seu computador.
+    {"nome": "Santander", "fonte": "workday", "id": "santander", "so_no_computador": True},
     {"nome": "BTG Pactual", "fonte": "greenhouse", "id": "btgpactual"},
     {"nome": "XP", "fonte": "greenhouse", "id": "xpinc"},
     {"nome": "C6 Bank", "fonte": "greenhouse", "id": "c6bank"},
@@ -366,6 +368,12 @@ for perfil in perfis:
 
 # 2. Passa por cada empresa (busca uma vez só e testa nos dois perfis)
 for empresa in empresas:
+    # O GitHub Actions cria sozinho a variável GITHUB_ACTIONS. Se ela existe,
+    # estamos lá, e as empresas marcadas "so_no_computador" são puladas.
+    # O .get devolve False quando a ficha não tem essa chave.
+    if empresa.get("so_no_computador") and os.environ.get("GITHUB_ACTIONS"):
+        continue
+
     buscar = buscadores[empresa["fonte"]]
 
     # Se um site estiver fora do ar ou mudar o formato, o except mostra
