@@ -45,6 +45,40 @@ empresas = [
     {"nome": "Stefanini", "fonte": "gupy", "id": "stefanini"},
     {"nome": "Renner", "fonte": "gupy", "id": "renner"},
     {"nome": "WEG", "fonte": "gupy", "id": "weg"},
+    # Bancos, seguros e previdência
+    {"nome": "Banco Mercantil", "fonte": "gupy", "id": "mercantil"},
+    {"nome": "Unicred", "fonte": "gupy", "id": "unicred"},
+    {"nome": "Brasilprev", "fonte": "gupy", "id": "brasilprev"},
+    {"nome": "Porto", "fonte": "gupy", "id": "porto"},
+    {"nome": "Tokio Marine", "fonte": "gupy", "id": "tokiomarine"},
+    {"nome": "Asaas", "fonte": "gupy", "id": "asaas"},
+    # Saúde e varejo
+    {"nome": "RD Saúde (Raia Drogasil)", "fonte": "gupy", "id": "rdsaude-corporativo"},
+    {"nome": "Hapvida", "fonte": "gupy", "id": "hapvidandi"},
+    {"nome": "C&A", "fonte": "gupy", "id": "cea"},
+    {"nome": "Eurofarma", "fonte": "gupy", "id": "eurofarma"},
+    {"nome": "Cristália", "fonte": "gupy", "id": "cristalia"},
+    # Indústria, energia e telecom
+    {"nome": "Suzano", "fonte": "gupy", "id": "suzano"},
+    {"nome": "CSN", "fonte": "gupy", "id": "csn"},
+    {"nome": "Usiminas", "fonte": "gupy", "id": "usiminas"},
+    {"nome": "Tupy", "fonte": "gupy", "id": "tupy"},
+    {"nome": "Ipiranga", "fonte": "gupy", "id": "ipiranga"},
+    {"nome": "Mondelez", "fonte": "gupy", "id": "mondelez"},
+    {"nome": "Algar", "fonte": "gupy", "id": "algar"},
+    # Mobilidade e imóveis
+    {"nome": "Movida", "fonte": "gupy", "id": "movida"},
+    {"nome": "Unidas", "fonte": "gupy", "id": "unidas"},
+    {"nome": "Kovi", "fonte": "gupy", "id": "kovi"},
+    {"nome": "Cyrela", "fonte": "gupy", "id": "cyrela"},
+    {"nome": "Tenda", "fonte": "gupy", "id": "tenda"},
+    # Mídia e educação
+    {"nome": "UOL", "fonte": "gupy", "id": "uol"},
+    {"nome": "Estadão", "fonte": "gupy", "id": "estadao"},
+    {"nome": "Afya", "fonte": "gupy", "id": "afya"},
+    {"nome": "YDUQS", "fonte": "gupy", "id": "yduqs"},
+    {"nome": "Cogna", "fonte": "gupy", "id": "cogna"},
+    {"nome": "Arco Educação", "fonte": "greenhouse", "id": "arcoeducacao"},
 ]
 
 # Cada perfil é uma busca diferente: um nível (estágio, júnior...) E uma

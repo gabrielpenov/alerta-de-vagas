@@ -8,7 +8,7 @@ Procurar vaga de estágio e júnior é entrar todo dia em dezenas de sites de ca
 
 ## O que ele faz
 
-1. **Busca** as vagas de 31 empresas (Itaú, Santander, BTG, XP, Nubank, C6, Inter, Sicredi, PagBank, iFood e outras) em 6 sistemas de vagas: Greenhouse, Gupy, Lever, Ashby, SmartRecruiters e Workday.
+1. **Busca** as vagas de 60 empresas (Itaú, Santander, BTG, XP, Nubank, C6, Inter, Sicredi, PagBank, Porto, RD Saúde, iFood, UOL e outras) em 6 sistemas de vagas: Greenhouse, Gupy, Lever, Ashby, SmartRecruiters e Workday.
 2. **Filtra** por perfil. Cada perfil tem um nível e uma área:
    - **TI:** estágio, trainee ou júnior em software, dados, infraestrutura, cloud etc.
    - **Design:** júnior ou pleno em design, motion, UX/UI.
