@@ -80,6 +80,43 @@ empresas = [
     {"nome": "YDUQS", "fonte": "gupy", "id": "yduqs"},
     {"nome": "Cogna", "fonte": "gupy", "id": "cogna"},
     {"nome": "Arco Educação", "fonte": "greenhouse", "id": "arcoeducacao"},
+    # Internacionais que contratam remoto (servem pro perfil Internacional)
+    {"nome": "Canonical (Ubuntu)", "fonte": "greenhouse", "id": "canonical"},
+    {"nome": "GitLab", "fonte": "greenhouse", "id": "gitlab"},
+    {"nome": "Grafana Labs", "fonte": "greenhouse", "id": "grafanalabs"},
+    {"nome": "Elastic", "fonte": "greenhouse", "id": "elastic"},
+    {"nome": "Cloudflare", "fonte": "greenhouse", "id": "cloudflare"},
+    {"nome": "Datadog", "fonte": "greenhouse", "id": "datadog"},
+    {"nome": "MongoDB", "fonte": "greenhouse", "id": "mongodb"},
+    {"nome": "Twilio", "fonte": "greenhouse", "id": "twilio"},
+    {"nome": "Okta", "fonte": "greenhouse", "id": "okta"},
+    {"nome": "Mozilla", "fonte": "greenhouse", "id": "mozilla"},
+    {"nome": "Wikimedia", "fonte": "greenhouse", "id": "wikimedia"},
+    {"nome": "Netlify", "fonte": "greenhouse", "id": "netlify"},
+    {"nome": "Typeform", "fonte": "greenhouse", "id": "typeform"},
+    {"nome": "CircleCI", "fonte": "greenhouse", "id": "circleci"},
+    {"nome": "JetBrains", "fonte": "greenhouse", "id": "jetbrains"},
+    {"nome": "Celonis", "fonte": "greenhouse", "id": "celonis"},
+    {"nome": "SumUp", "fonte": "greenhouse", "id": "sumup"},
+    {"nome": "Wise", "fonte": "greenhouse", "id": "wise"},
+    {"nome": "N26", "fonte": "greenhouse", "id": "n26"},
+    {"nome": "Bitpanda", "fonte": "greenhouse", "id": "bitpanda"},
+    {"nome": "Feedzai", "fonte": "greenhouse", "id": "feedzai"},
+    {"nome": "Sword Health", "fonte": "greenhouse", "id": "swordhealth"},
+    {"nome": "Wizeline", "fonte": "greenhouse", "id": "wizeline"},
+    {"nome": "Toptal", "fonte": "lever", "id": "toptal"},
+    {"nome": "PostHog", "fonte": "ashby", "id": "posthog"},
+    {"nome": "Supabase", "fonte": "ashby", "id": "supabase"},
+    {"nome": "n8n", "fonte": "ashby", "id": "n8n"},
+    {"nome": "Sentry", "fonte": "ashby", "id": "sentry"},
+    {"nome": "ClickHouse", "fonte": "ashby", "id": "clickhouse"},
+    {"nome": "Linear", "fonte": "ashby", "id": "linear"},
+    {"nome": "Zapier", "fonte": "ashby", "id": "zapier"},
+    {"nome": "Synthesia", "fonte": "ashby", "id": "synthesia"},
+    {"nome": "ElevenLabs", "fonte": "ashby", "id": "elevenlabs"},
+    # Himalayas: site só de vagas remotas, de várias empresas. Cada vaga vem
+    # com o nome da empresa dela.
+    {"nome": "Himalayas", "fonte": "himalayas", "id": "todas"},
 ]
 
 # Cada perfil é uma busca diferente: um nível (estágio, júnior...) E uma
@@ -87,9 +124,23 @@ empresas = [
 #   "pedacos": basta aparecer em qualquer lugar do título.
 #   "palavras": só vale a palavra inteira ("intern" não pega "internal").
 #   "tipos": alguns sistemas dizem o tipo da vaga, além do título.
+# A área de TI vale pra dois perfis (Brasil e Internacional), então fica
+# separada aqui e os dois usam a mesma lista.
+AREA_TI_PEDACOS = [
+    "software", "desenvolvedor", "desenvolvimento de software",
+    "desenvolvimento de sistemas", "developer", "dados", "analytics",
+    "backend", "back-end", "frontend", "front-end", "fullstack", "full stack",
+    "mobile", "android", "cloud", "devops", "infraestrutura", "sistemas",
+    "segurança da informação", "cyber", "machine learning", "inteligência artificial",
+    "tecnologia", "automation", "automação", "java", "python", "kotlin",
+    "programa de estágio", "programa de trainee",
+]
+AREA_TI_PALAVRAS = ["dev", "sre", "qa", "ios", "ia", "ai", "ti", "it", "bi", "ml", "tech", "data"]
+
 perfis = [
     {
         "nome": "TI (estágio, trainee, júnior)",
+        "lugar": "brasil",  # só vagas no Brasil
         # Nome da variável de ambiente com o chat do Telegram que recebe o aviso.
         "chat": "TELEGRAM_CHAT_ID",
         # Quem procura vaga, em poucas linhas: é isso que a IA usa pra dar a nota.
@@ -107,19 +158,12 @@ perfis = [
         "nivel_tipos": ["vacancy_type_internship", "vacancy_type_trainee", "vacancy_type_junior", "intern"],
         # "programa de estágio/trainee" entra porque os programas grandes
         # costumam ter vaga de TI mesmo sem dizer no título.
-        "area_pedacos": [
-            "software", "desenvolvedor", "desenvolvimento de software",
-            "desenvolvimento de sistemas", "developer", "dados", "analytics",
-            "backend", "back-end", "frontend", "front-end", "fullstack", "full stack",
-            "mobile", "android", "cloud", "devops", "infraestrutura", "sistemas",
-            "segurança da informação", "cyber", "machine learning", "inteligência artificial",
-            "tecnologia", "automation", "automação", "java", "python", "kotlin",
-            "programa de estágio", "programa de trainee",
-        ],
-        "area_palavras": ["dev", "sre", "qa", "ios", "ia", "ai", "ti", "it", "bi", "ml", "tech", "data"],
+        "area_pedacos": AREA_TI_PEDACOS,
+        "area_palavras": AREA_TI_PALAVRAS,
     },
     {
         "nome": "Design (júnior, pleno)",
+        "lugar": "brasil",
         # Se essa variável não existir, o aviso vai pro mesmo chat do perfil de TI.
         "chat": "TELEGRAM_CHAT_ID_DESIGN",
         "sobre": (
@@ -135,6 +179,26 @@ perfis = [
             "diretor de arte", "art director", "criativ", "creative",
         ],
         "area_palavras": ["ui", "ux", "arte", "art", "3d"],
+    },
+    {
+        "nome": "Internacional (remoto, TI júnior)",
+        # Só vagas de fora do Brasil, remotas, que aceitam quem está na Europa,
+        # na América Latina ou no mundo todo (veja remoto_internacional).
+        "lugar": "internacional",
+        "chat": "TELEGRAM_CHAT_ID_INTERNACIONAL",
+        # Este arquivo é público no GitHub: não ponha dado pessoal aqui.
+        "sobre": (
+            "Procura estágio ou primeira vaga júnior em TI, 100% remota, numa "
+            "empresa de fora do Brasil. Interesse em engenharia de software e dados. "
+            "Sabe Python (APIs, JSON, SQLite, automação com GitHub Actions)."
+        ),
+        # Vagas em inglês usam outras palavras pra nível de entrada.
+        "nivel_pedacos": ["junior", "júnior", "internship", "trainee", "entry level",
+                          "entry-level", "graduate", "new grad", "estági", "estagi"],
+        "nivel_palavras": ["intern", "jr", "associate"],
+        "nivel_tipos": ["entry-level", "intern", "vacancy_type_internship", "vacancy_type_junior"],
+        "area_pedacos": AREA_TI_PEDACOS + ["engineer", "linux"],
+        "area_palavras": AREA_TI_PALAVRAS,
     },
 ]
 
@@ -296,6 +360,39 @@ def buscar_workday(id_empresa):
     return vagas
 
 
+def buscar_himalayas(id_empresa):
+    # O Himalayas lista vagas remotas de muitas empresas, das mais novas pras
+    # mais antigas, 20 por página. Cada resposta traz um "nextCursor", que é o
+    # marcador da próxima página. Como o script roda de hora em hora, as 10
+    # primeiras páginas (200 vagas mais novas) bastam.
+    vagas = []
+    cursor = None
+    for pagina in range(10):
+        link = "https://himalayas.app/jobs/api?limit=20"
+        if cursor:
+            link = link + f"&cursor={cursor}"
+        dados = requests.get(link, timeout=30, headers={"User-Agent": "alerta-de-vagas"}).json()
+        for vaga in dados["jobs"]:
+            # Lista vazia de países quer dizer: aceita gente do mundo todo.
+            paises = vaga.get("locationRestrictions") or ["Worldwide"]
+            nivel = " ".join(vaga.get("seniority") or []).lower()
+            vagas.append({
+                "id": vaga["guid"],
+                "titulo": vaga["title"],
+                # "(remote)" em inglês: "remoto" em português o filtro de Brasil
+                # entenderia como vaga brasileira.
+                "local": ", ".join(paises) + " (remote)",
+                "link": vaga["guid"],
+                "tipo": "entry-level" if "entry" in nivel else "",
+                "empresa": f"{vaga['companyName']} (via Himalayas)",
+            })
+        cursor = dados.get("nextCursor")
+        if not cursor:
+            break
+        time.sleep(0.5)
+    return vagas
+
+
 # Dicionário que liga o nome da fonte à função que busca nela.
 # Funções também podem ser guardadas numa caixinha!
 buscadores = {
@@ -305,6 +402,7 @@ buscadores = {
     "smartrecruiters": buscar_smartrecruiters,
     "gupy": buscar_gupy,
     "workday": buscar_workday,
+    "himalayas": buscar_himalayas,
 }
 
 
@@ -337,6 +435,34 @@ def no_brasil(vaga):
         if lugar in local:
             return True
     return False
+
+
+# Sinais de que a vaga é remota, e regiões que servem pro perfil Internacional.
+REMOTO_PEDACOS = ["remote", "remoto", "home based", "home-based", "anywhere",
+                  "worldwide", "work from home", "distributed"]
+REGIOES_PEDACOS = [
+    "europe", "european union", "portugal", "lisbon", "spain", "madrid", "barcelona",
+    "germany", "berlin", "ireland", "dublin", "netherlands", "amsterdam", "france",
+    "paris", "italy", "poland", "belgium", "austria", "sweden", "denmark", "finland",
+    "czech", "romania", "greece", "estonia", "lithuania", "latvia", "luxembourg",
+    "worldwide", "anywhere", "global", "latin america", "south america", "americas",
+]
+REGIOES_PALAVRAS = ["eu", "emea", "latam"]
+
+
+def remoto_internacional(vaga):
+    # Remota (no local ou no título) E numa região que serve E fora do Brasil
+    # (as vagas do Brasil já caem no perfil de TI normal).
+    local = (vaga["local"] or "").lower()
+    remota = bate(local + " " + vaga["titulo"].lower(), REMOTO_PEDACOS, [])
+    regiao = bate(local, REGIOES_PEDACOS, REGIOES_PALAVRAS)
+    return remota and regiao and not no_brasil(vaga)
+
+
+def lugar_ok(vaga, perfil):
+    if perfil["lugar"] == "internacional":
+        return remoto_internacional(vaga)
+    return no_brasil(vaga)
 
 
 # ---------- Telegram ----------
@@ -548,9 +674,9 @@ def main():
 
         # 3. Filtra e guarda só as novas
         for vaga in vagas:
-            if not no_brasil(vaga):
-                continue
             for perfil in perfis:
+                if not lugar_ok(vaga, perfil):
+                    continue
                 # A chave leva o perfil e a fonte na frente: dois sistemas podem
                 # usar o mesmo número, e uma vaga pode servir pros dois perfis.
                 chave = f"{perfil['nome']}-{empresa['fonte']}-{vaga['id']}"
@@ -562,7 +688,7 @@ def main():
                 novas[perfil["nome"]].append({
                     "chave": chave,
                     "perfil": perfil["nome"],
-                    "empresa": empresa["nome"],
+                    "empresa": vaga.get("empresa") or empresa["nome"],
                     "titulo": vaga["titulo"].strip(),
                     "local": vaga["local"],
                     "link": vaga["link"],

@@ -12,11 +12,13 @@ Procurar vaga de estágio e júnior é entrar todo dia em dezenas de sites de ca
 
 ## O que ele faz
 
-1. **Busca** as vagas de 60 empresas (Itaú, Santander, BTG, XP, Nubank, C6, Inter, Sicredi, PagBank, Porto, RD Saúde, iFood, UOL e outras) em 6 sistemas de vagas: Greenhouse, Gupy, Lever, Ashby, SmartRecruiters e Workday.
+1. **Busca** as vagas de 94 empresas: 60 do Brasil (Itaú, Santander, BTG, XP, Nubank, C6, Inter, Sicredi, PagBank, Porto, RD Saúde, iFood, UOL e outras) e 34 internacionais que contratam remoto (Canonical, GitLab, Cloudflare, Datadog, MongoDB, Supabase e outras), além do Himalayas, um site só de vagas remotas em 6 sistemas de vagas: Greenhouse, Gupy, Lever, Ashby, SmartRecruiters e Workday.
 2. **Filtra** por perfil. Cada perfil tem um nível e uma área:
    - **TI:** estágio, trainee ou júnior em software, dados, infraestrutura, cloud etc.
    - **Design:** júnior ou pleno em design, motion, UX/UI.
-   Só entram vagas no Brasil.
+   - **Internacional:** estágio ou júnior em TI, 100% remoto, em empresa de fora que aceite quem está na Europa, na América Latina ou no mundo todo.
+
+   Os perfis TI e Design só pegam vagas no Brasil. O Internacional só pega vagas remotas de fora, então a mesma vaga nunca aparece duas vezes.
 3. **Avisa só as novas.** Cada vaga avisada vira uma linha num banco **SQLite** (`vagas.db`). Antes de avisar, o script consulta o banco com `SELECT ... WHERE chave = ?`. Se a consulta voltar vazia, a vaga é nova: ele avisa e grava com `INSERT`.
 
 ## Como rodar no computador
@@ -40,6 +42,8 @@ Sem o Telegram configurado, ele só mostra as vagas na tela.
    export TELEGRAM_CHAT_ID="seu chat id"
    .venv/bin/python vagas.py
    ```
+
+As vagas internacionais podem ir pra um chat separado, se você cadastrar `TELEGRAM_CHAT_ID_INTERNACIONAL`. Sem isso, vão pro seu chat.
 
 O perfil de Design pode avisar outra pessoa. Ela manda uma mensagem pro bot, você pega o chat id dela do mesmo jeito e coloca em `TELEGRAM_CHAT_ID_DESIGN`. Sem essa variável, os avisos de design vão pro seu chat.
 

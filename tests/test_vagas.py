@@ -197,3 +197,52 @@ def test_pagina_escapa_html_e_links_perigosos(tmp_path):
     assert "<script>alert(1)</script>" not in html_gerado
     assert "&lt;script&gt;" in html_gerado
     assert "javascript:alert" not in html_gerado
+
+
+# ---------- Perfil Internacional (remoto) ----------
+
+INTER = vagas.perfis[2]
+
+
+def test_internacional_aceita_remoto_na_europa_ou_mundo():
+    assert vagas.lugar_ok(vaga("x", local="Home based - Worldwide"), INTER)
+    assert vagas.lugar_ok(vaga("x", local="Remote (EMEA)"), INTER)
+    assert vagas.lugar_ok(vaga("x", local="Remote - EU"), INTER)
+    assert vagas.lugar_ok(vaga("x", local="Portugal (remote)"), INTER)
+    assert vagas.lugar_ok(vaga("x", local="LATAM - Remote"), INTER)
+
+
+def test_internacional_recusa_presencial_e_fora_da_regiao():
+    assert not vagas.lugar_ok(vaga("x", local="Berlin, Germany"), INTER)        # presencial
+    assert not vagas.lugar_ok(vaga("x", local="Remote, United States"), INTER)  # só EUA
+    assert not vagas.lugar_ok(vaga("x", local="US Remote"), INTER)
+
+
+def test_vaga_remota_do_brasil_fica_no_perfil_de_ti_e_nao_repete():
+    v = vaga("x", local="Brazil (remote)")
+    assert vagas.lugar_ok(v, TI)
+    assert not vagas.lugar_ok(v, INTER)
+
+
+def test_internacional_entende_titulos_em_ingles():
+    assert vagas.serve_pro_perfil(vaga("Graduate Software Engineer, Open Source and Linux"), INTER)
+    assert vagas.serve_pro_perfil(vaga("Associate Linux Support Engineer"), INTER)
+    assert vagas.serve_pro_perfil(vaga("Data Engineering Intern"), INTER)
+    assert not vagas.serve_pro_perfil(vaga("Senior Software Engineer"), INTER)
+    assert not vagas.serve_pro_perfil(vaga("Graduate Recruitment Analyst"), INTER)
+
+
+def test_buscar_himalayas(monkeypatch):
+    pagina = {"jobs": [{"guid": "https://himalayas.app/x", "title": "Junior Developer",
+                        "locationRestrictions": [], "seniority": ["Entry-level"],
+                        "companyName": "Acme"}], "nextCursor": None}
+    monkeypatch.setattr(vagas.requests, "get", lambda *a, **k: types.SimpleNamespace(json=lambda: pagina))
+    resultado = vagas.buscar_himalayas("todas")
+    assert resultado[0]["local"] == "Worldwide (remote)"
+    assert resultado[0]["tipo"] == "entry-level"
+    assert resultado[0]["empresa"] == "Acme (via Himalayas)"
+
+
+def test_vaga_remota_de_portugal_nao_conta_como_brasil():
+    # Bug pego pelo teste acima: "remoto" fazia vaga de Portugal virar brasileira.
+    assert not vagas.no_brasil(vaga("x", local="Portugal (remote)"))
