@@ -150,8 +150,7 @@ def test_notas_da_ia_sao_lidas_e_limitadas_de_0_a_10(monkeypatch):
                                   {"indice": 1, "nota": 15, "motivo": "Software."}]})
     resposta = types.SimpleNamespace(stop_reason="end_turn",
                                      content=[types.SimpleNamespace(type="text", text=texto)])
-    cliente = types.SimpleNamespace(beta=types.SimpleNamespace(
-        messages=types.SimpleNamespace(create=lambda **k: resposta)))
+    cliente = types.SimpleNamespace(messages=types.SimpleNamespace(create=lambda **k: resposta))
     monkeypatch.setattr(vagas.anthropic, "Anthropic", lambda *a, **k: cliente)
 
     lista = lista_para_nota()
@@ -431,3 +430,26 @@ def test_resumo_conta_as_que_fecharam(tmp_path):
                   " ('a', 'TI', 'X', 't', '2026-12-04T10:00:00', '2026-12-14T10:00:00')")
     texto = resumo.montar_resumo(banco, agora=datetime(2026, 12, 15, 12, 0))
     assert "1 vaga(s) fecharam na semana, depois de ficar abertas 10 dia(s) em média." in texto
+
+
+def test_pedido_pra_ia_usa_haiku_sem_fallback(monkeypatch):
+    # O Haiku 5.5 não aceita "fallbacks": se alguém voltar com isso, o teste avisa.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "chave-de-mentira")
+    pedidos = []
+    texto = json.dumps({"notas": [{"indice": 0, "nota": 5, "motivo": "ok"}]})
+    resposta = types.SimpleNamespace(stop_reason="end_turn",
+                                     content=[types.SimpleNamespace(type="text", text=texto)])
+
+    def create(**pedido):
+        pedidos.append(pedido)
+        return resposta
+
+    cliente = types.SimpleNamespace(messages=types.SimpleNamespace(create=create))
+    monkeypatch.setattr(vagas.anthropic, "Anthropic", lambda *a, **k: cliente)
+    vagas.dar_notas(TI, lista_para_nota()[:1])
+
+    pedido = pedidos[0]
+    assert pedido["model"] == "claude-haiku-5-5"
+    assert "fallbacks" not in pedido and "betas" not in pedido
+    assert pedido["output_config"]["effort"] == "low"
+    assert pedido["output_config"]["format"]["type"] == "json_schema"

@@ -346,7 +346,9 @@ def dividir_mensagens(titulo, textos):
 # vaga nova, então o custo fica baixo. Sem chave da Anthropic, o alerta
 # funciona igual, só que sem nota.
 
-MODELO_IA = "claude-opus-5-5"
+# Haiku 5.5: o modelo mais barato do Claude (centavos por mês aqui) e bom
+# o bastante pra dar nota olhando título, empresa e local.
+MODELO_IA = "claude-haiku-5-5"
 
 # O formato da resposta: o Claude é obrigado a devolver um JSON assim.
 FORMATO_NOTAS = {
@@ -395,13 +397,9 @@ def dar_notas(perfil, lista):
 
     try:
         cliente = anthropic.Anthropic()  # lê a chave da variável ANTHROPIC_API_KEY
-        resposta = cliente.beta.messages.create(
+        resposta = cliente.messages.create(
             model=MODELO_IA,
             max_tokens=16000,
-            # Se o modelo recusar o pedido por segurança, a própria API tenta
-            # de novo com outro modelo ("fallback").
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
             # effort "low": é uma tarefa simples, então pensa pouco e gasta menos.
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": FORMATO_NOTAS}},
             messages=[{"role": "user", "content": pedido}],

@@ -65,7 +65,9 @@ O script já sabe pedir pro Claude uma nota de 0 a 10 de quanto cada vaga nova c
    ```bash
    gh secret set ANTHROPIC_API_KEY
    ```
-3. Escolha o modelo em `MODELO_IA` no `vagas.py`. O `claude-haiku-5-5` custa centavos por mês; o `claude-opus-5-5` sai em torno de US$ 2 por mês.
+3. Pronto: o modelo já é o `claude-haiku-5-5` (em `MODELO_IA`, no `vagas.py`), que custa centavos por mês aqui.
+
+Pra não ter surpresa: coloque **crédito pré-pago com a recarga automática desligada**. Quando o saldo acaba, a API só recusa os pedidos, sem cobrar mais nada. Dá também pra pôr um limite de gasto mensal em **Spend limits**, no Console.
 
 ## Página das vagas
 
