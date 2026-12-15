@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import time
 import requests
 
 # Cada empresa é uma ficha: o nome pra mostrar, o sistema de vagas que
@@ -196,38 +197,49 @@ def buscar_gupy(id_empresa):
 
 
 def buscar_workday(id_empresa):
-    # O Santander tem mais de mil vagas no mundo. Em vez de baixar todas,
-    # pedimos ao Workday só as que batem com cada palavra. Aqui é post
-    # (enviar), porque a busca vai num pacote JSON. Ele entrega 20 por
+    # O Santander tem mais de mil vagas no mundo, mas o Workday deixa filtrar
+    # por país: o código abaixo é o "Brazil" dele (umas 350 vagas). Aqui é
+    # post (enviar), porque o pedido vai num pacote JSON. Ele entrega 20 por
     # vez, então o while pede a próxima página até acabar.
     link = "https://santander.wd3.myworkdayjobs.com/wday/cxs/santander/SantanderCareers/jobs"
+    brasil = "1a29bb1357b240ab99a2fa755cc87c0e"
+    cabecalho = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
     vagas = []
-    for palavra in ["estágio", "estagiário", "intern", "trainee", "júnior", "junior", "pleno", "design"]:
-        offset = 0
-        while True:
-            pedido = {"limit": 20, "offset": offset, "searchText": palavra, "appliedFacets": {}}
-            cabecalho = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
+    offset = 0
+    total = 0
+    while True:
+        pedido = {"limit": 20, "offset": offset, "searchText": "",
+                  "appliedFacets": {"locationCountry": [brasil]}}
+
+        # Pedido demais de uma vez faz o site responder 429 ("calma aí").
+        # Então: até 3 tentativas, esperando 15 segundos entre elas.
+        for tentativa in range(3):
             resposta = requests.post(link, json=pedido, headers=cabecalho, timeout=30)
-            # Se o site não devolver JSON (por exemplo, uma página de bloqueio),
-            # o erro mostra o código da resposta e o começo do texto.
-            if resposta.status_code != 200:
-                raise Exception(f"código {resposta.status_code}: {resposta.text[:150]}")
-            dados = resposta.json()
-            for vaga in dados["jobPostings"]:
-                if "title" not in vaga:
-                    continue  # algumas vêm sem título, só com o código: pula
-                vagas.append({
-                    "id": vaga["externalPath"],
-                    "titulo": vaga["title"],
-                    "local": vaga.get("locationsText", ""),
-                    "link": "https://santander.wd3.myworkdayjobs.com/pt-BR/SantanderCareers" + vaga["externalPath"],
-                    "tipo": "",
-                })
-            if offset == 0:
-                total = dados["total"]  # o Workday só diz o total na 1ª página
-            offset = offset + 20
-            if offset >= total or offset >= 200:  # no máximo 200 por palavra
+            if resposta.status_code != 429:
                 break
+            time.sleep(15)
+        if resposta.status_code != 200:
+            raise Exception(f"código {resposta.status_code}: {resposta.text[:150]}")
+        dados = resposta.json()
+
+        for vaga in dados["jobPostings"]:
+            if "title" not in vaga:
+                continue  # algumas vêm sem título, só com o código: pula
+            vagas.append({
+                "id": vaga["externalPath"],
+                "titulo": vaga["title"],
+                # O filtro de país já garante Brasil, mas o Workday às vezes
+                # escreve só "2 Locations". O ", Brasil" faz passar no no_brasil.
+                "local": f"{vaga.get('locationsText') or ''}, Brasil".strip(", "),
+                "link": "https://santander.wd3.myworkdayjobs.com/pt-BR/SantanderCareers" + vaga["externalPath"],
+                "tipo": "",
+            })
+        if offset == 0:
+            total = dados["total"]  # o Workday só diz o total na 1ª página
+        offset = offset + 20
+        if offset >= total or offset >= 1000:
+            break
+        time.sleep(1)  # uma pausa de 1 segundo entre as páginas, pra não incomodar
     return vagas
 
 
