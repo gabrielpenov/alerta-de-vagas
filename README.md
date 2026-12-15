@@ -13,7 +13,7 @@ Procurar vaga de estágio e júnior é entrar todo dia em dezenas de sites de ca
    - **TI:** estágio, trainee ou júnior em software, dados, infraestrutura, cloud etc.
    - **Design:** júnior ou pleno em design, motion, UX/UI.
    Só entram vagas no Brasil.
-3. **Avisa só as novas.** O id de cada vaga avisada fica salvo em `vagas_vistas.json`.
+3. **Avisa só as novas.** Cada vaga avisada vira uma linha num banco **SQLite** (`vagas.db`). Antes de avisar, o script consulta o banco com `SELECT ... WHERE chave = ?`. Se a consulta voltar vazia, a vaga é nova: ele avisa e grava com `INSERT`.
 
 ## Como rodar no computador
 
@@ -41,9 +41,18 @@ O perfil de Design pode avisar outra pessoa. Ela manda uma mensagem pro bot, voc
 
 ## Rodar sozinho (GitHub Actions)
 
-O arquivo `.github/workflows/vagas.yml` roda o script de hora em hora, das 7h às 21h (horário de Brasília). Ele também salva o `vagas_vistas.json` de volta no repositório.
+O arquivo `.github/workflows/vagas.yml` roda o script de hora em hora, das 7h às 21h (horário de Brasília). Ele também salva o `vagas.db` de volta no repositório.
 
 No GitHub, vá em **Settings > Secrets and variables > Actions** e crie os secrets `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` e, se quiser, `TELEGRAM_CHAT_ID_DESIGN`. Pra testar sem esperar a próxima hora, use o botão **Run workflow** na aba **Actions**.
+
+## Consultar o banco
+
+O `vagas.db` guarda empresa, título, local, link e a data em que cada vaga foi avisada. Dá pra fazer perguntas pra ele em SQL:
+
+```bash
+sqlite3 vagas.db "SELECT empresa, COUNT(*) FROM vagas GROUP BY empresa ORDER BY 2 DESC"
+sqlite3 vagas.db "SELECT titulo, link FROM vagas WHERE empresa = 'Itaú'"
+```
 
 ## Adicionar uma empresa
 
@@ -57,5 +66,5 @@ O `id` é o pedaço do endereço de carreiras. Por exemplo, `boards.greenhouse.i
 
 ## Próximos passos
 
-- [ ] Trocar o `vagas_vistas.json` por um banco SQLite
+- [x] Trocar o `vagas_vistas.json` por um banco SQLite
 - [ ] Usar IA pra dar uma nota de quanto cada vaga combina comigo

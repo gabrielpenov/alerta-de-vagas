@@ -1,7 +1,9 @@
 import json
 import os
 import re
+import sqlite3
 import time
+from datetime import datetime
 import requests
 
 # Cada empresa é uma ficha: o nome pra mostrar, o sistema de vagas que
@@ -99,7 +101,8 @@ LUGARES_BRASIL = [
 TOKEN_TELEGRAM = os.environ.get("TELEGRAM_TOKEN")
 
 pasta = os.path.dirname(os.path.abspath(__file__))
-caminho_vistas = os.path.join(pasta, "vagas_vistas.json")
+# O banco SQLite é um arquivo só, na mesma pasta do vagas.py.
+caminho_banco = os.path.join(pasta, "vagas.db")
 
 
 # ---------- Uma função de busca por sistema ----------
@@ -312,23 +315,54 @@ def dividir_mensagens(titulo, textos):
     return mensagens
 
 
+# ---------- Banco de dados (SQLite) ----------
+# O banco é o armário; a tabela "vagas" é uma gaveta; cada linha é a ficha
+# de uma vaga já avisada.
+
+def abrir_banco():
+    banco = sqlite3.connect(caminho_banco)  # cria o arquivo se não existir
+    # CREATE TABLE IF NOT EXISTS: cria a gaveta só na primeira vez.
+    # PRIMARY KEY: a chave não pode repetir, o próprio banco garante.
+    banco.execute("""
+        CREATE TABLE IF NOT EXISTS vagas (
+            chave    TEXT PRIMARY KEY,
+            perfil   TEXT,
+            empresa  TEXT,
+            titulo   TEXT,
+            local    TEXT,
+            link     TEXT,
+            vista_em TEXT
+        )
+    """)
+    return banco
+
+
+def ja_vista(banco, chave):
+    # O "?" é um espaço reservado: o sqlite3 encaixa a chave ali com
+    # segurança. Nunca monte SQL com f-string, porque um título com aspas
+    # quebraria o comando (ou pior, viraria um comando novo).
+    resultado = banco.execute("SELECT * FROM vagas WHERE chave = ?", (chave,))
+    return resultado.fetchone() is not None  # None = voltou vazio = vaga nova
+
+
+def marcar_vista(banco, vaga):
+    banco.execute(
+        "INSERT INTO vagas VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (vaga["chave"], vaga["perfil"], vaga["empresa"], vaga["titulo"],
+         vaga["local"], vaga["link"], datetime.now().isoformat(timespec="seconds")),
+    )
+
+
 # ---------- Programa principal ----------
 
-# 1. Carrega as vagas já vistas
-try:
-    with open(caminho_vistas, "r") as arquivo:
-        vistas = json.load(arquivo)
-except FileNotFoundError:
-    vistas = []
+# 1. Abre o banco (no lugar de carregar o vagas_vistas.json)
+banco = abrir_banco()
 
-# Pra cada perfil, guardamos as vagas novas (o texto do aviso) e as chaves
-# delas. As chaves só entram em "vistas" depois que o aviso sair, assim uma
-# falha no Telegram não faz você perder a vaga.
+# Pra cada perfil, guardamos as vagas novas. Elas só entram no banco depois
+# que o aviso sair, assim uma falha no Telegram não faz você perder a vaga.
 novas = {}
-chaves_novas = {}
 for perfil in perfis:
     novas[perfil["nome"]] = []
-    chaves_novas[perfil["nome"]] = []
 
 # 2. Passa por cada empresa (busca uma vez só e testa nos dois perfis)
 for empresa in empresas:
@@ -350,18 +384,29 @@ for empresa in empresas:
             # A chave leva o perfil e a fonte na frente: dois sistemas podem
             # usar o mesmo número, e uma vaga pode servir pros dois perfis.
             chave = f"{perfil['nome']}-{empresa['fonte']}-{vaga['id']}"
-            ja_tem = chave in vistas or chave in chaves_novas[perfil["nome"]]
-            if serve_pro_perfil(vaga, perfil) and not ja_tem:
-                texto = f"{empresa['nome']} - {vaga['titulo'].strip()} ({vaga['local']})\n{vaga['link']}"
-                novas[perfil["nome"]].append(texto)
-                chaves_novas[perfil["nome"]].append(chave)
+            chaves_desta_rodada = [n["chave"] for n in novas[perfil["nome"]]]
+            if not serve_pro_perfil(vaga, perfil):
+                continue
+            if chave in chaves_desta_rodada or ja_vista(banco, chave):
+                continue
+            novas[perfil["nome"]].append({
+                "chave": chave,
+                "perfil": perfil["nome"],
+                "empresa": empresa["nome"],
+                "titulo": vaga["titulo"].strip(),
+                "local": vaga["local"],
+                "link": vaga["link"],
+            })
 
 # 4. Mostra na tela e avisa no Telegram, um perfil de cada vez
 for perfil in perfis:
     lista = novas[perfil["nome"]]
     titulo = f"{perfil['nome']}: {len(lista)} vaga(s) nova(s)"
     print(f"\n===== {titulo} =====")
-    for texto in lista:
+    textos = []
+    for vaga in lista:
+        textos.append(f"{vaga['empresa']} - {vaga['titulo']} ({vaga['local']})\n{vaga['link']}")
+    for texto in textos:
         print(texto)
 
     if len(lista) == 0:
@@ -370,20 +415,20 @@ for perfil in perfis:
     chat_id = os.environ.get(perfil["chat"]) or os.environ.get("TELEGRAM_CHAT_ID")
     if TOKEN_TELEGRAM and chat_id:
         try:
-            for mensagem in dividir_mensagens(titulo, lista):
+            for mensagem in dividir_mensagens(titulo, textos):
                 enviar_telegram(chat_id, mensagem)
             print("-> aviso enviado no Telegram")
         except Exception as erro:
-            # Não marca como vistas: na próxima rodada ele tenta de novo.
+            # Não grava no banco: na próxima rodada ele tenta de novo.
             print("-> erro ao enviar no Telegram:", erro)
             continue
     else:
         print("-> Telegram não configurado, só mostrei na tela")
 
-    # Deu certo (ou não tem Telegram): agora sim marca como vistas
-    for chave in chaves_novas[perfil["nome"]]:
-        vistas.append(chave)
+    # 5. Deu certo (ou não tem Telegram): agora sim grava no banco.
+    # O commit é o "salvar": sem ele, as linhas novas se perdem ao fechar.
+    for vaga in lista:
+        marcar_vista(banco, vaga)
+    banco.commit()
 
-# 5. Salva as vistas de volta
-with open(caminho_vistas, "w") as arquivo:
-    json.dump(vistas, arquivo)
+banco.close()
