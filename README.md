@@ -112,6 +112,7 @@ Os perfis (nível, área, lugar) ficam no `perfis.json`. Os dois arquivos começ
 ## Manutenção automática
 
 - **Fonte quebrada:** se uma empresa der erro 3 rodadas seguidas (porque o site mudou, por exemplo), o bot avisa no Telegram uma vez, e avisa de novo quando ela voltar a funcionar. A contagem fica na tabela `falhas` do banco.
+- **Vaga fechada:** a cada rodada, cada empresa devolve a lista das vagas abertas. Vaga que sumiu dessa lista ganha a data em `fechada_em` e sai da página. Ela não é apagada, porque o banco precisa lembrar dela pra não avisar de novo. Se a vaga voltar a aparecer, reabre. O resumo de domingo conta quantas fecharam e quantos dias, em média, elas ficaram abertas. O Himalayas fica de fora dessa conta, porque o script só lê as vagas mais novas dele.
 - **Vaga repetida:** o Himalayas junta vagas de muitas empresas, então a mesma vaga pode chegar pelo site da empresa e pelo Himalayas. O script compara empresa e título e avisa só uma vez.
 
 ## Próximos passos

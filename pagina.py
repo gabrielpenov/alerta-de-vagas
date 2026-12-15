@@ -20,8 +20,13 @@ def link_seguro(link):
 def montar_pagina(banco):
     vagas = banco.execute(
         "SELECT vista_em, perfil, empresa, titulo, local, link, nota, motivo FROM vagas"
-        " WHERE titulo IS NOT NULL ORDER BY vista_em DESC"
+        " WHERE titulo IS NOT NULL AND fechada_em IS NULL ORDER BY vista_em DESC"
     ).fetchall()
+    # As fechadas saem da lista (o link delas não funciona mais), mas contam
+    # no texto do topo.
+    fechadas = banco.execute(
+        "SELECT COUNT(*) FROM vagas WHERE titulo IS NOT NULL AND fechada_em IS NOT NULL"
+    ).fetchone()[0]
     empresas = {linha[2] for linha in vagas}
     perfis = sorted({linha[1] for linha in vagas})
     ultima = vagas[0][0][:10] if vagas else "-"
@@ -83,7 +88,7 @@ def montar_pagina(banco):
 <body>
 <main>
   <h1>Alerta de vagas</h1>
-  <p class="sub">{len(vagas)} vagas de entrada encontradas em {len(empresas)} empresas · última em {html.escape(ultima[8:10] + "/" + ultima[5:7] + "/" + ultima[:4]) if vagas else "-"} ·
+  <p class="sub">{len(vagas)} vagas abertas em {len(empresas)} empresas{f" ({fechadas} já fecharam)" if fechadas else ""} · última em {html.escape(ultima[8:10] + "/" + ultima[5:7] + "/" + ultima[:4]) if vagas else "-"} ·
     <a href="https://github.com/gabrielpenov/alerta-de-vagas">código no GitHub</a></p>
   <div class="controles">
     <input id="busca" type="search" placeholder="Buscar por empresa, vaga ou cidade" aria-label="Buscar vagas">

@@ -89,7 +89,8 @@ def test_dividir_mensagens_respeita_limite_e_nao_perde_vaga():
 
 def nova_vaga_para_banco(chave):
     return {"chave": chave, "perfil": "TI", "empresa": "Teste", "titulo": "Estágio",
-            "local": "São Paulo", "link": "https://exemplo.com", "nota": None, "motivo": None}
+            "local": "São Paulo", "link": "https://exemplo.com", "nota": None, "motivo": None,
+            "origem": "Teste"}
 
 
 def test_banco_lembra_das_vagas(tmp_path):
@@ -351,3 +352,82 @@ def test_avisa_uma_vez_quando_a_fonte_quebra(monkeypatch, tmp_path):
     rodar_main(monkeypatch, tmp_path, [{"nome": "Acme", "fonte": "falsa", "id": "x"}],
                {"falsa": lambda i: []})
     assert avisos[-1] == "Acme voltou a funcionar."
+
+
+# ---------- Vagas fechadas ----------
+
+def banco_com_duas_vagas(tmp_path):
+    banco = vagas.abrir_banco(str(tmp_path / "teste.db"))
+    for numero in (1, 2):
+        v = nova_vaga_para_banco(f"TI-greenhouse-{numero}")
+        v["origem"] = "Acme"
+        vagas.marcar_vista(banco, v)
+    return banco
+
+
+def situacao(banco):
+    return dict(banco.execute("SELECT chave, fechada_em IS NOT NULL FROM vagas"))
+
+
+ACME = {"nome": "Acme", "fonte": "greenhouse", "id": "acme"}
+
+
+def test_vaga_que_sumiu_fica_fechada_e_a_outra_continua_aberta(tmp_path):
+    banco = banco_com_duas_vagas(tmp_path)
+    assert vagas.marcar_fechadas(banco, ACME, [{"id": 1}]) == 1
+    assert situacao(banco) == {"TI-greenhouse-1": 0, "TI-greenhouse-2": 1}
+    # Não é apagada: o banco continua lembrando dela.
+    assert vagas.ja_vista(banco, "TI-greenhouse-2")
+
+
+def test_vaga_que_volta_reabre(tmp_path):
+    banco = banco_com_duas_vagas(tmp_path)
+    vagas.marcar_fechadas(banco, ACME, [{"id": 1}])
+    vagas.marcar_fechadas(banco, ACME, [{"id": 1}, {"id": 2}])
+    assert situacao(banco) == {"TI-greenhouse-1": 0, "TI-greenhouse-2": 0}
+
+
+def test_lista_vazia_e_himalayas_nao_fecham_nada(tmp_path):
+    banco = banco_com_duas_vagas(tmp_path)
+    assert vagas.marcar_fechadas(banco, ACME, []) == 0
+    assert vagas.marcar_fechadas(banco, {"nome": "Acme", "fonte": "himalayas", "id": "x"}, [{"id": 9}]) == 0
+    assert situacao(banco) == {"TI-greenhouse-1": 0, "TI-greenhouse-2": 0}
+
+
+def test_vaga_de_outra_empresa_nao_e_afetada(tmp_path):
+    banco = banco_com_duas_vagas(tmp_path)
+    outra = {"nome": "Outra", "fonte": "greenhouse", "id": "outra"}
+    assert vagas.marcar_fechadas(banco, outra, [{"id": 99}]) == 0
+
+
+def test_vagas_antigas_ganham_origem(tmp_path):
+    caminho = str(tmp_path / "teste.db")
+    banco = vagas.abrir_banco(caminho)
+    banco.execute("INSERT INTO vagas (chave, perfil, empresa, titulo) VALUES"
+                  " ('a', 'TI', 'Itaú', 'x'), ('b', 'TI', 'Acme (via Himalayas)', 'y')")
+    banco.commit()
+    banco.close()
+    banco = vagas.abrir_banco(caminho)  # ao abrir, preenche a origem
+    assert dict(banco.execute("SELECT chave, origem FROM vagas")) == {"a": "Itaú", "b": "Himalayas"}
+
+
+def test_pagina_mostra_so_as_abertas(tmp_path):
+    import pagina
+    banco = banco_com_duas_vagas(tmp_path)
+    banco.execute("UPDATE vagas SET titulo = 'Vaga aberta' WHERE chave = 'TI-greenhouse-1'")
+    banco.execute("UPDATE vagas SET titulo = 'Vaga fechada', fechada_em = '2026-12-15T10:00:00'"
+                  " WHERE chave = 'TI-greenhouse-2'")
+    html_gerado = pagina.montar_pagina(banco)
+    assert "Vaga aberta" in html_gerado
+    assert "Vaga fechada" not in html_gerado
+    assert "1 já fecharam" in html_gerado
+
+
+def test_resumo_conta_as_que_fecharam(tmp_path):
+    from datetime import datetime
+    import resumo
+    banco = vagas.abrir_banco(str(tmp_path / "teste.db"))
+    banco.execute("INSERT INTO vagas (chave, perfil, empresa, titulo, vista_em, fechada_em) VALUES"
+                  " ('a', 'TI', 'X', 't', '2026-12-04T10:00:00', '2026-12-14T10:00:00')")
+    texto = resumo.montar_resumo(banco, agora=datetime(2026, 12, 15, 12, 0))
+    assert "1 vaga(s) fecharam na semana, depois de ficar abertas 10 dia(s) em média." in texto

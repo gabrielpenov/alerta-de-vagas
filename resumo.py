@@ -40,6 +40,15 @@ def montar_resumo(banco, agora=None):
         (desde,),
     ).fetchall()
 
+    # julianday transforma a data num número de dias: a diferença entre
+    # fechada_em e vista_em dá quantos dias a vaga ficou aberta, e o AVG tira
+    # a média.
+    fecharam, media_dias = banco.execute(
+        "SELECT COUNT(*), AVG(julianday(fechada_em) - julianday(vista_em)) FROM vagas"
+        " WHERE fechada_em >= ? AND titulo IS NOT NULL",
+        (desde,),
+    ).fetchone()
+
     total_geral = banco.execute("SELECT COUNT(*) FROM vagas").fetchone()[0]
 
     linhas = ["Resumo da semana"]
@@ -60,6 +69,10 @@ def montar_resumo(banco, agora=None):
         linhas.append("\nAs que mais combinam com você:")
         for empresa, titulo, nota, link in melhores:
             linhas.append(f"- {nota}/10 {empresa} - {titulo}\n  {link}")
+
+    if fecharam:
+        linhas.append(f"\n{fecharam} vaga(s) fecharam na semana, depois de ficar "
+                      f"abertas {media_dias:.0f} dia(s) em média.")
 
     linhas.append(f"\nTotal no banco desde o começo: {total_geral} vagas.")
     return "\n".join(linhas)

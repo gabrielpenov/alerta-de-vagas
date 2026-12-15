@@ -456,16 +456,27 @@ def abrir_banco(caminho=None):
             link     TEXT,
             vista_em TEXT,
             nota     INTEGER,
-            motivo   TEXT
+            motivo   TEXT,
+            origem   TEXT,
+            fechada_em TEXT
         )
     """)
-    # Bancos criados antes da nota não têm essas duas colunas: o ALTER TABLE
-    # acrescenta. Se a coluna já existir, o SQLite dá erro, e a gente ignora.
-    for coluna in ["nota INTEGER", "motivo TEXT"]:
+    # Bancos criados antes não têm as colunas novas: o ALTER TABLE acrescenta.
+    # Se a coluna já existir, o SQLite dá erro, e a gente ignora.
+    #   origem: de qual empresa da lista a vaga veio (pra saber se fechou)
+    #   fechada_em: quando a vaga saiu do ar (vazio = ainda aberta)
+    for coluna in ["nota INTEGER", "motivo TEXT", "origem TEXT", "fechada_em TEXT"]:
         try:
             banco.execute(f"ALTER TABLE vagas ADD COLUMN {coluna}")
         except sqlite3.OperationalError:
             pass
+    # Vagas antigas, gravadas antes da coluna "origem": dá pra descobrir pelo
+    # nome da empresa ("X (via Himalayas)" veio do Himalayas).
+    banco.execute("""
+        UPDATE vagas SET origem = CASE
+            WHEN empresa LIKE '%(via Himalayas)' THEN 'Himalayas' ELSE empresa END
+        WHERE origem IS NULL AND empresa IS NOT NULL
+    """)
     # Tabela que conta quantas rodadas seguidas cada empresa deu erro.
     banco.execute("""
         CREATE TABLE IF NOT EXISTS falhas (
@@ -475,6 +486,9 @@ def abrir_banco(caminho=None):
             desde       TEXT
         )
     """)
+    # Salva as mudanças de estrutura na hora. Sem isso, o UPDATE acima deixa
+    # uma transação aberta, e outra conexão ao mesmo banco fica travada.
+    banco.commit()
     return banco
 
 
@@ -488,11 +502,11 @@ def ja_vista(banco, chave):
 
 def marcar_vista(banco, vaga):
     banco.execute(
-        "INSERT INTO vagas (chave, perfil, empresa, titulo, local, link, vista_em, nota, motivo)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO vagas (chave, perfil, empresa, titulo, local, link, vista_em, nota, motivo, origem)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (vaga["chave"], vaga["perfil"], vaga["empresa"], vaga["titulo"],
          vaga["local"], vaga["link"], datetime.now().isoformat(timespec="seconds"),
-         vaga["nota"], vaga["motivo"]),
+         vaga["nota"], vaga["motivo"], vaga["origem"]),
     )
 
 
@@ -534,6 +548,40 @@ def avisar(texto):
             enviar_telegram(chat_id, texto)
         except Exception as erro:
             print("-> erro ao avisar no Telegram:", erro)
+
+
+# ---------- Vaga fechada ----------
+# A cada rodada, cada empresa devolve a lista das vagas abertas agora. Vaga
+# que está no banco e sumiu dessa lista fechou: ganha a data em fechada_em.
+# Ela NÃO é apagada: o banco precisa lembrar dela pra não avisar de novo.
+
+def marcar_fechadas(banco, empresa, vagas):
+    # Duas situações em que não dá pra saber se fechou, então não mexe:
+    # - o Himalayas: o script só lê as 200 vagas mais novas, então uma vaga
+    #   mais antiga some da lista sem ter fechado;
+    # - lista vazia: pode ser o site com problema, não todas as vagas fechando.
+    if empresa["fonte"] == "himalayas" or len(vagas) == 0:
+        return 0
+    abertas = set()
+    for vaga in vagas:
+        abertas.add(f"{empresa['fonte']}-{vaga['id']}")
+
+    agora = datetime.now().isoformat(timespec="seconds")
+    mudou = 0
+    linhas = banco.execute(
+        "SELECT chave, perfil, fechada_em FROM vagas WHERE origem = ?", (empresa["nome"],)
+    ).fetchall()
+    for chave, perfil, fechada_em in linhas:
+        # A chave é "perfil-fonte-id": tirando o perfil, sobra "fonte-id".
+        fonte_id = chave[len(perfil) + 1:]
+        if fonte_id not in abertas and fechada_em is None:
+            banco.execute("UPDATE vagas SET fechada_em = ? WHERE chave = ?", (agora, chave))
+            mudou += 1
+        elif fonte_id in abertas and fechada_em is not None:
+            # Voltou a aparecer (a empresa reabriu): marca como aberta de novo.
+            banco.execute("UPDATE vagas SET fechada_em = NULL WHERE chave = ?", (chave,))
+            mudou += 1
+    return mudou
 
 
 # ---------- Vaga repetida ----------
@@ -602,6 +650,8 @@ def main():
                        f"e pode ter mudado o site. Último erro: {str(erro)[:150]}")
             continue
 
+        marcar_fechadas(banco, empresa, vagas)
+
         if registrar_sucesso(banco, empresa["nome"]) >= LIMITE_FALHAS:
             avisar(f"{empresa['nome']} voltou a funcionar.")
 
@@ -632,6 +682,7 @@ def main():
                     "chave": chave,
                     "perfil": perfil["nome"],
                     "empresa": vaga.get("empresa") or empresa["nome"],
+                    "origem": empresa["nome"],
                     "titulo": vaga["titulo"].strip(),
                     "local": vaga["local"],
                     "link": vaga["link"],
