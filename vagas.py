@@ -206,7 +206,13 @@ def buscar_workday(id_empresa):
         offset = 0
         while True:
             pedido = {"limit": 20, "offset": offset, "searchText": palavra, "appliedFacets": {}}
-            dados = requests.post(link, json=pedido, timeout=30).json()
+            cabecalho = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
+            resposta = requests.post(link, json=pedido, headers=cabecalho, timeout=30)
+            # Se o site não devolver JSON (por exemplo, uma página de bloqueio),
+            # o erro mostra o código da resposta e o começo do texto.
+            if resposta.status_code != 200:
+                raise Exception(f"código {resposta.status_code}: {resposta.text[:150]}")
+            dados = resposta.json()
             for vaga in dados["jobPostings"]:
                 if "title" not in vaga:
                     continue  # algumas vêm sem título, só com o código: pula
