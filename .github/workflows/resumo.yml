@@ -1,0 +1,26 @@
+# Todo domingo às 10h de Brasília (13h UTC), manda o resumo da semana.
+name: Resumo semanal
+
+on:
+  schedule:
+    - cron: "0 13 * * 0"  # minuto hora dia mês dia-da-semana (0 = domingo)
+  workflow_dispatch:
+
+jobs:
+  resumo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instala as bibliotecas
+        run: pip install -r requirements.txt
+
+      - name: Manda o resumo
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python resumo.py

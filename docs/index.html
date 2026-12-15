@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alerta de vagas</title>
+<style>
+  :root { --fundo: #f6f7f9; --texto: #1d2330; --suave: #667085; --linha: #e4e7ec; --cor: #2457d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #12151c; --texto: #e6e8ee; --suave: #98a2b3; --linha: #262b36; --cor: #7aa2ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fundo); color: var(--texto); }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: var(--suave); margin: 0 0 24px; }
+  .sub a { color: var(--cor); }
+  .controles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  input { flex: 1 1 240px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+  button { padding: 8px 14px; border: 1px solid var(--linha); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button.ativo { background: var(--cor); border-color: var(--cor); color: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); padding: 8px; border-bottom: 1px solid var(--linha); }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  td a { color: var(--texto); font-weight: 600; text-decoration: none; }
+  td a:hover { color: var(--cor); text-decoration: underline; }
+  .local, .data, .perfil { color: var(--suave); font-size: 13px; }
+  .data { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .nota { font-weight: 600; color: var(--cor); }
+  .vazio { color: var(--suave); padding: 24px 8px; }
+  @media (max-width: 600px) { .perfil, th:nth-child(4) { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alerta de vagas</h1>
+  <p class="sub">10 vagas de entrada encontradas em 7 empresas · última em 15/12/2026 ·
+    <a href="https://github.com/gabrielpenov/alerta-de-vagas">código no GitHub</a></p>
+  <div class="controles">
+    <input id="busca" type="search" placeholder="Buscar por empresa, vaga ou cidade" aria-label="Buscar vagas">
+    <button data-filtro="" class="ativo">Todas</button><button data-filtro="Design (júnior, pleno)">Design</button><button data-filtro="TI (estágio, trainee, júnior)">TI</button>
+  </div>
+  <table>
+    <thead><tr><th>Data</th><th>Empresa</th><th>Vaga</th><th>Perfil</th><th>Nota</th></tr></thead>
+    <tbody id="vagas">
+<tr data-perfil="Design (júnior, pleno)"><td class="data">15/12</td><td>UOL</td><td><a href="https://uol.gupy.io/jobs/11990075" target="_blank" rel="noopener">Designer Gráfico Jr. (Vaga Exclusiva para Pessoa com Deficiência)</a><div class="local">São Paulo, Brasil</div></td><td class="perfil">Design</td><td></td></tr>
+<tr data-perfil="Design (júnior, pleno)"><td class="data">15/12</td><td>Cogna</td><td><a href="https://cogna.gupy.io/jobs/12923936" target="_blank" rel="noopener">ANALISTA DE CRO / WEBDESIGNER PL, HÍBRIDA - SÃO PAULO/SP</a><div class="local">São Paulo, Brasil</div></td><td class="perfil">Design</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>Brasilprev</td><td><a href="https://brasilprev.gupy.io/jobs/12824189" target="_blank" rel="noopener">ANALISTA DE INFRAESTRUTURA CLOUD JUNIOR</a><div class="local">São Paulo, Brasil</div></td><td class="perfil">TI</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>Porto</td><td><a href="https://porto.gupy.io/jobs/12956632" target="_blank" rel="noopener">Estágio em Inteligência e Governança de Dados (Atuária e Resseguro)</a><div class="local">São Paulo, Brasil</div></td><td class="perfil">TI</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>Tupy</td><td><a href="https://tupy.gupy.io/jobs/12815457" target="_blank" rel="noopener">ANALISTA DE PLANEJAMENTO E DADOS JR - BUSINESS INTELLIGENCE (BI)</a><div class="local">Joinville, Brasil</div></td><td class="perfil">TI</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>Kovi</td><td><a href="https://kovi.gupy.io/jobs/12618884" target="_blank" rel="noopener">Estágio em Operações de Frota | Dados</a><div class="local">São Paulo, Brasil</div></td><td class="perfil">TI</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>UOL</td><td><a href="https://uol.gupy.io/jobs/11989006" target="_blank" rel="noopener">Engenheiro de Software Jr. (Full Stack)</a><div class="local">São Paulo, Brazil</div></td><td class="perfil">TI</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>Cogna</td><td><a href="https://cogna.gupy.io/jobs/12913955" target="_blank" rel="noopener">ANALISTA DE SUPORTE TI JR, PRESENCIAL - SÃO PAULO/SP.</a><div class="local">São Paulo, Brasil</div></td><td class="perfil">TI</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>Cogna</td><td><a href="https://cogna.gupy.io/jobs/12816357" target="_blank" rel="noopener">ESTAGIARIO DE TI - TABOÃO DA SERRA/SP</a><div class="local">Taboão da Serra, Brasil</div></td><td class="perfil">TI</td><td></td></tr>
+<tr data-perfil="TI (estágio, trainee, júnior)"><td class="data">15/12</td><td>Arco Educação</td><td><a href="https://job-boards.greenhouse.io/arcoeducacao/jobs/6268670004" target="_blank" rel="noopener">Analista de Projetos em Tecnologia Júnior</a><div class="local">São Paulo, Curitiba e Fortaleza</div></td><td class="perfil">TI</td><td></td></tr>
+    </tbody>
+  </table>
+  <p class="vazio" id="vazio" hidden>Nenhuma vaga com esse filtro.</p>
+</main>
+<script>
+  const busca = document.getElementById("busca");
+  const linhas = [...document.querySelectorAll("#vagas tr")];
+  let perfil = "";
+  function filtrar() {
+    const termo = busca.value.toLowerCase();
+    let visiveis = 0;
+    for (const linha of linhas) {
+      const ok = (!perfil || linha.dataset.perfil === perfil) && linha.textContent.toLowerCase().includes(termo);
+      linha.hidden = !ok;
+      if (ok) visiveis++;
+    }
+    document.getElementById("vazio").hidden = visiveis > 0;
+  }
+  busca.addEventListener("input", filtrar);
+  document.querySelectorAll("button[data-filtro]").forEach(botao => botao.addEventListener("click", () => {
+    document.querySelectorAll("button[data-filtro]").forEach(b => b.classList.remove("ativo"));
+    botao.classList.add("ativo");
+    perfil = botao.dataset.filtro;
+    filtrar();
+  }));
+</script>
+</body>
+</html>

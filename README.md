@@ -1,5 +1,9 @@
 # Alerta de vagas
 
+[![Testes](https://github.com/gabrielpenov/alerta-de-vagas/actions/workflows/testes.yml/badge.svg)](https://github.com/gabrielpenov/alerta-de-vagas/actions/workflows/testes.yml)
+
+**Página com as vagas encontradas:** https://gabrielpenov.github.io/alerta-de-vagas/
+
 Script em Python que procura vagas de entrada em bancos e empresas grandes do Brasil e avisa no Telegram só quando aparece vaga nova. Roda sozinho de hora em hora pelo GitHub Actions.
 
 ## Por que eu fiz
@@ -57,6 +61,27 @@ O script já sabe pedir pro Claude uma nota de 0 a 10 de quanto cada vaga nova c
    gh secret set ANTHROPIC_API_KEY
    ```
 3. Escolha o modelo em `MODELO_IA` no `vagas.py`. O `claude-haiku-5-5` custa centavos por mês; o `claude-opus-5-5` sai em torno de US$ 2 por mês.
+
+## Página das vagas
+
+O `pagina.py` gera o `docs/index.html` a partir do banco, com busca e filtro por perfil. O GitHub Pages publica essa pasta, e a página se atualiza sozinha a cada rodada que acha vaga nova.
+
+## Resumo semanal
+
+Todo domingo às 10h, o `resumo.py` manda no Telegram quantas vagas apareceram na semana e quais empresas mais abriram vaga. São consultas SQL com `GROUP BY` e `COUNT` no `vagas.db`. Pra mandar um resumo na hora:
+
+```bash
+gh workflow run "Resumo semanal"
+```
+
+## Testes
+
+Os testes ficam em `tests/` e conferem os filtros, o banco, a divisão das mensagens do Telegram, o resumo e a página. Eles não acessam a internet nem gastam nada: onde o script chamaria um site ou a IA, o teste usa uma resposta de mentira. Rodam sozinhos no GitHub a cada mudança no código, ou na mão:
+
+```bash
+.venv/bin/pip install pytest
+.venv/bin/python -m pytest
+```
 
 ## Consultar o banco
 

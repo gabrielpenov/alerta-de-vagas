@@ -466,8 +466,9 @@ def dar_notas(perfil, lista):
 # O banco é o armário; a tabela "vagas" é uma gaveta; cada linha é a ficha
 # de uma vaga já avisada.
 
-def abrir_banco():
-    banco = sqlite3.connect(caminho_banco)  # cria o arquivo se não existir
+def abrir_banco(caminho=None):
+    # "caminho" deixa os testes usarem um banco de mentira, sem mexer no real.
+    banco = sqlite3.connect(caminho or caminho_banco)  # cria o arquivo se não existir
     # CREATE TABLE IF NOT EXISTS: cria a gaveta só na primeira vez.
     # PRIMARY KEY: a chave não pode repetir, o próprio banco garante.
     banco.execute("""
@@ -512,98 +513,107 @@ def marcar_vista(banco, vaga):
 
 
 # ---------- Programa principal ----------
+# Tudo dentro do main() só roda quando você executa o vagas.py. Quando outro
+# arquivo faz "import vagas" (os testes, o resumo, a página), ele só pega
+# as funções, sem sair buscando vagas.
 
-# 1. Abre o banco (no lugar de carregar o vagas_vistas.json)
-banco = abrir_banco()
+def main():
 
-# Pra cada perfil, guardamos as vagas novas. Elas só entram no banco depois
-# que o aviso sair, assim uma falha no Telegram não faz você perder a vaga.
-novas = {}
-for perfil in perfis:
-    novas[perfil["nome"]] = []
+    # 1. Abre o banco (no lugar de carregar o vagas_vistas.json)
+    banco = abrir_banco()
 
-# 2. Passa por cada empresa (busca uma vez só e testa nos dois perfis)
-for empresa in empresas:
-    # O GitHub Actions cria sozinho a variável GITHUB_ACTIONS. Se ela existe,
-    # estamos lá, e as empresas marcadas "so_no_computador" são puladas.
-    # O .get devolve False quando a ficha não tem essa chave.
-    if empresa.get("so_no_computador") and os.environ.get("GITHUB_ACTIONS"):
-        continue
+    # Pra cada perfil, guardamos as vagas novas. Elas só entram no banco depois
+    # que o aviso sair, assim uma falha no Telegram não faz você perder a vaga.
+    novas = {}
+    for perfil in perfis:
+        novas[perfil["nome"]] = []
 
-    buscar = buscadores[empresa["fonte"]]
-
-    # Se um site estiver fora do ar ou mudar o formato, o except mostra
-    # o erro e o continue segue pra próxima empresa.
-    try:
-        vagas = buscar(empresa["id"])
-    except Exception as erro:
-        print("Erro ao buscar", empresa["nome"], "-", erro)
-        continue
-
-    # 3. Filtra e guarda só as novas
-    for vaga in vagas:
-        if not no_brasil(vaga):
+    # 2. Passa por cada empresa (busca uma vez só e testa nos dois perfis)
+    for empresa in empresas:
+        # O GitHub Actions cria sozinho a variável GITHUB_ACTIONS. Se ela existe,
+        # estamos lá, e as empresas marcadas "so_no_computador" são puladas.
+        # O .get devolve False quando a ficha não tem essa chave.
+        if empresa.get("so_no_computador") and os.environ.get("GITHUB_ACTIONS"):
             continue
-        for perfil in perfis:
-            # A chave leva o perfil e a fonte na frente: dois sistemas podem
-            # usar o mesmo número, e uma vaga pode servir pros dois perfis.
-            chave = f"{perfil['nome']}-{empresa['fonte']}-{vaga['id']}"
-            chaves_desta_rodada = [n["chave"] for n in novas[perfil["nome"]]]
-            if not serve_pro_perfil(vaga, perfil):
-                continue
-            if chave in chaves_desta_rodada or ja_vista(banco, chave):
-                continue
-            novas[perfil["nome"]].append({
-                "chave": chave,
-                "perfil": perfil["nome"],
-                "empresa": empresa["nome"],
-                "titulo": vaga["titulo"].strip(),
-                "local": vaga["local"],
-                "link": vaga["link"],
-                "nota": None,
-                "motivo": None,
-            })
 
-# 4. Mostra na tela e avisa no Telegram, um perfil de cada vez
-for perfil in perfis:
-    lista = novas[perfil["nome"]]
-    titulo = f"{perfil['nome']}: {len(lista)} vaga(s) nova(s)"
-    print(f"\n===== {titulo} =====")
-    # A IA dá as notas, e as vagas que mais combinam vêm primeiro.
-    # Vaga sem nota (IA desligada ou com erro) conta como -1 e vai pro fim.
-    if len(lista) > 0:
-        dar_notas(perfil, lista)
-        lista.sort(key=lambda vaga: vaga["nota"] if vaga["nota"] is not None else -1, reverse=True)
+        buscar = buscadores[empresa["fonte"]]
 
-    textos = []
-    for vaga in lista:
-        texto = f"{vaga['empresa']} - {vaga['titulo']} ({vaga['local']})\n{vaga['link']}"
-        if vaga["nota"] is not None:
-            texto = f"Nota {vaga['nota']}/10: {vaga['motivo']}\n" + texto
-        textos.append(texto)
-    for texto in textos:
-        print(texto)
-
-    if len(lista) == 0:
-        continue
-
-    chat_id = os.environ.get(perfil["chat"]) or os.environ.get("TELEGRAM_CHAT_ID")
-    if TOKEN_TELEGRAM and chat_id:
+        # Se um site estiver fora do ar ou mudar o formato, o except mostra
+        # o erro e o continue segue pra próxima empresa.
         try:
-            for mensagem in dividir_mensagens(titulo, textos):
-                enviar_telegram(chat_id, mensagem)
-            print("-> aviso enviado no Telegram")
+            vagas = buscar(empresa["id"])
         except Exception as erro:
-            # Não grava no banco: na próxima rodada ele tenta de novo.
-            print("-> erro ao enviar no Telegram:", erro)
+            print("Erro ao buscar", empresa["nome"], "-", erro)
             continue
-    else:
-        print("-> Telegram não configurado, só mostrei na tela")
 
-    # 5. Deu certo (ou não tem Telegram): agora sim grava no banco.
-    # O commit é o "salvar": sem ele, as linhas novas se perdem ao fechar.
-    for vaga in lista:
-        marcar_vista(banco, vaga)
-    banco.commit()
+        # 3. Filtra e guarda só as novas
+        for vaga in vagas:
+            if not no_brasil(vaga):
+                continue
+            for perfil in perfis:
+                # A chave leva o perfil e a fonte na frente: dois sistemas podem
+                # usar o mesmo número, e uma vaga pode servir pros dois perfis.
+                chave = f"{perfil['nome']}-{empresa['fonte']}-{vaga['id']}"
+                chaves_desta_rodada = [n["chave"] for n in novas[perfil["nome"]]]
+                if not serve_pro_perfil(vaga, perfil):
+                    continue
+                if chave in chaves_desta_rodada or ja_vista(banco, chave):
+                    continue
+                novas[perfil["nome"]].append({
+                    "chave": chave,
+                    "perfil": perfil["nome"],
+                    "empresa": empresa["nome"],
+                    "titulo": vaga["titulo"].strip(),
+                    "local": vaga["local"],
+                    "link": vaga["link"],
+                    "nota": None,
+                    "motivo": None,
+                })
 
-banco.close()
+    # 4. Mostra na tela e avisa no Telegram, um perfil de cada vez
+    for perfil in perfis:
+        lista = novas[perfil["nome"]]
+        titulo = f"{perfil['nome']}: {len(lista)} vaga(s) nova(s)"
+        print(f"\n===== {titulo} =====")
+        # A IA dá as notas, e as vagas que mais combinam vêm primeiro.
+        # Vaga sem nota (IA desligada ou com erro) conta como -1 e vai pro fim.
+        if len(lista) > 0:
+            dar_notas(perfil, lista)
+            lista.sort(key=lambda vaga: vaga["nota"] if vaga["nota"] is not None else -1, reverse=True)
+
+        textos = []
+        for vaga in lista:
+            texto = f"{vaga['empresa']} - {vaga['titulo']} ({vaga['local']})\n{vaga['link']}"
+            if vaga["nota"] is not None:
+                texto = f"Nota {vaga['nota']}/10: {vaga['motivo']}\n" + texto
+            textos.append(texto)
+        for texto in textos:
+            print(texto)
+
+        if len(lista) == 0:
+            continue
+
+        chat_id = os.environ.get(perfil["chat"]) or os.environ.get("TELEGRAM_CHAT_ID")
+        if TOKEN_TELEGRAM and chat_id:
+            try:
+                for mensagem in dividir_mensagens(titulo, textos):
+                    enviar_telegram(chat_id, mensagem)
+                print("-> aviso enviado no Telegram")
+            except Exception as erro:
+                # Não grava no banco: na próxima rodada ele tenta de novo.
+                print("-> erro ao enviar no Telegram:", erro)
+                continue
+        else:
+            print("-> Telegram não configurado, só mostrei na tela")
+
+        # 5. Deu certo (ou não tem Telegram): agora sim grava no banco.
+        # O commit é o "salvar": sem ele, as linhas novas se perdem ao fechar.
+        for vaga in lista:
+            marcar_vista(banco, vaga)
+        banco.commit()
+
+    banco.close()
+
+
+if __name__ == "__main__":
+    main()

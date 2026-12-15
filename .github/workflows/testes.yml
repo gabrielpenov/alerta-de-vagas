@@ -1,0 +1,29 @@
+# Roda os testes sempre que o código muda. Se algum teste quebrar, o GitHub
+# mostra um X vermelho no commit (e manda e-mail).
+name: Testes
+
+on:
+  push:
+    # Só quando muda código: os commits do banco (de hora em hora) não contam.
+    paths:
+      - "**.py"
+      - "requirements.txt"
+      - ".github/workflows/testes.yml"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instala as bibliotecas
+        run: pip install -r requirements.txt pytest
+
+      - name: Roda os testes
+        run: python -m pytest -v
