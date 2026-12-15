@@ -1,0 +1,61 @@
+# Alerta de vagas
+
+Script em Python que procura vagas de entrada em bancos e empresas grandes do Brasil e avisa no Telegram só quando aparece vaga nova. Roda sozinho de hora em hora pelo GitHub Actions.
+
+## Por que eu fiz
+
+Procurar vaga de estágio e júnior é entrar todo dia em dezenas de sites de carreira. Este projeto faz essa ronda por mim e me avisa no celular. Também foi o meu jeito de praticar Python com um problema real: APIs, JSON, filtros e automação.
+
+## O que ele faz
+
+1. **Busca** as vagas de 31 empresas (Itaú, Santander, BTG, XP, Nubank, C6, Inter, Sicredi, PagBank, iFood e outras) em 6 sistemas de vagas: Greenhouse, Gupy, Lever, Ashby, SmartRecruiters e Workday.
+2. **Filtra** por perfil. Cada perfil tem um nível e uma área:
+   - **TI:** estágio, trainee ou júnior em software, dados, infraestrutura, cloud etc.
+   - **Design:** júnior ou pleno em design, motion, UX/UI.
+   Só entram vagas no Brasil.
+3. **Avisa só as novas.** O id de cada vaga avisada fica salvo em `vagas_vistas.json`.
+
+## Como rodar no computador
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python vagas.py
+```
+
+Sem o Telegram configurado, ele só mostra as vagas na tela.
+
+## Configurar o Telegram
+
+1. No Telegram, fale com o **@BotFather**, mande `/newbot` e siga os passos. Ele te dá o **token** do bot, que é a senha dele, então não mostre pra ninguém.
+2. Mande qualquer mensagem pro seu bot novo.
+3. Abra `https://api.telegram.org/bot<SEU_TOKEN>/getUpdates` no navegador e procure `"chat":{"id": ...}`. Esse número é o seu **chat id**.
+4. Pra testar no computador:
+   ```bash
+   export TELEGRAM_TOKEN="seu token"
+   export TELEGRAM_CHAT_ID="seu chat id"
+   .venv/bin/python vagas.py
+   ```
+
+O perfil de Design pode avisar outra pessoa. Ela manda uma mensagem pro bot, você pega o chat id dela do mesmo jeito e coloca em `TELEGRAM_CHAT_ID_DESIGN`. Sem essa variável, os avisos de design vão pro seu chat.
+
+## Rodar sozinho (GitHub Actions)
+
+O arquivo `.github/workflows/vagas.yml` roda o script de hora em hora, das 7h às 21h (horário de Brasília). Ele também salva o `vagas_vistas.json` de volta no repositório.
+
+No GitHub, vá em **Settings > Secrets and variables > Actions** e crie os secrets `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` e, se quiser, `TELEGRAM_CHAT_ID_DESIGN`. Pra testar sem esperar a próxima hora, use o botão **Run workflow** na aba **Actions**.
+
+## Adicionar uma empresa
+
+Acrescente uma linha na lista `empresas` do `vagas.py`:
+
+```python
+{"nome": "Nome da empresa", "fonte": "greenhouse", "id": "nome-no-greenhouse"},
+```
+
+O `id` é o pedaço do endereço de carreiras. Por exemplo, `boards.greenhouse.io/`**`btgpactual`** ou **`vemproitau`**`.gupy.io`.
+
+## Próximos passos
+
+- [ ] Trocar o `vagas_vistas.json` por um banco SQLite
+- [ ] Usar IA pra dar uma nota de quanto cada vaga combina comigo

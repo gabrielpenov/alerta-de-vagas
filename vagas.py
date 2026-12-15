@@ -1,0 +1,371 @@
+import json
+import os
+import re
+import requests
+
+# Cada empresa é uma ficha: o nome pra mostrar, o sistema de vagas que
+# ela usa ("fonte") e o identificador dela nesse sistema.
+empresas = [
+    # Bancos
+    {"nome": "Itaú", "fonte": "gupy", "id": "vemproitau"},
+    {"nome": "Santander", "fonte": "workday", "id": "santander"},
+    {"nome": "BTG Pactual", "fonte": "greenhouse", "id": "btgpactual"},
+    {"nome": "XP", "fonte": "greenhouse", "id": "xpinc"},
+    {"nome": "C6 Bank", "fonte": "greenhouse", "id": "c6bank"},
+    {"nome": "Inter", "fonte": "greenhouse", "id": "inter"},
+    {"nome": "Banco Pan", "fonte": "greenhouse", "id": "bancopan"},
+    {"nome": "Banco BV", "fonte": "lever", "id": "bv"},
+    {"nome": "Nubank", "fonte": "ashby", "id": "nubank"},
+    {"nome": "Sicredi", "fonte": "gupy", "id": "sicredi"},
+    {"nome": "PagBank", "fonte": "gupy", "id": "pagseguro"},
+    {"nome": "Creditas", "fonte": "gupy", "id": "creditas"},
+    # Pagamentos e fintechs
+    {"nome": "Getnet", "fonte": "greenhouse", "id": "getnet"},
+    {"nome": "Stone", "fonte": "greenhouse", "id": "stone"},
+    {"nome": "EBANX", "fonte": "greenhouse", "id": "ebanx"},
+    {"nome": "Neon", "fonte": "lever", "id": "neon"},
+    {"nome": "Serasa Experian", "fonte": "smartrecruiters", "id": "experian"},
+    # Tecnologia e outras grandes
+    {"nome": "iFood", "fonte": "greenhouse", "id": "ifoodcarreiras"},
+    {"nome": "QuintoAndar", "fonte": "greenhouse", "id": "quintoandar"},
+    {"nome": "VTEX", "fonte": "greenhouse", "id": "vtex"},
+    {"nome": "Wildlife", "fonte": "greenhouse", "id": "wildlifestudios"},
+    {"nome": "CI&T", "fonte": "lever", "id": "ciandt"},
+    {"nome": "Localiza", "fonte": "gupy", "id": "localiza"},
+    {"nome": "Ambev", "fonte": "gupy", "id": "ambev"},
+    {"nome": "Wellhub (Gympass)", "fonte": "greenhouse", "id": "gympass"},
+    {"nome": "Globo", "fonte": "gupy", "id": "globo"},
+    {"nome": "Grupo Boticário", "fonte": "gupy", "id": "grupoboticario"},
+    {"nome": "Vivo", "fonte": "gupy", "id": "vivo"},
+    {"nome": "Stefanini", "fonte": "gupy", "id": "stefanini"},
+    {"nome": "Renner", "fonte": "gupy", "id": "renner"},
+    {"nome": "WEG", "fonte": "gupy", "id": "weg"},
+]
+
+# Cada perfil é uma busca diferente: um nível (estágio, júnior...) E uma
+# área (TI, design...). A vaga precisa bater nos dois.
+#   "pedacos": basta aparecer em qualquer lugar do título.
+#   "palavras": só vale a palavra inteira ("intern" não pega "internal").
+#   "tipos": alguns sistemas dizem o tipo da vaga, além do título.
+perfis = [
+    {
+        "nome": "TI (estágio, trainee, júnior)",
+        # Nome da variável de ambiente com o chat do Telegram que recebe o aviso.
+        "chat": "TELEGRAM_CHAT_ID",
+        # "estági" pega estágio; "estagi" pega estagiário(a) e estagio sem acento.
+        "nivel_pedacos": ["estági", "estagi", "internship", "trainee", "júnior", "junior", "entry level"],
+        "nivel_palavras": ["intern", "jr"],
+        "nivel_tipos": ["vacancy_type_internship", "vacancy_type_trainee", "vacancy_type_junior", "intern"],
+        # "programa de estágio/trainee" entra porque os programas grandes
+        # costumam ter vaga de TI mesmo sem dizer no título.
+        "area_pedacos": [
+            "software", "desenvolvedor", "desenvolvimento de software",
+            "desenvolvimento de sistemas", "developer", "dados", "analytics",
+            "backend", "back-end", "frontend", "front-end", "fullstack", "full stack",
+            "mobile", "android", "cloud", "devops", "infraestrutura", "sistemas",
+            "segurança da informação", "cyber", "machine learning", "inteligência artificial",
+            "tecnologia", "automation", "automação", "java", "python", "kotlin",
+            "programa de estágio", "programa de trainee",
+        ],
+        "area_palavras": ["dev", "sre", "qa", "ios", "ia", "ai", "ti", "it", "bi", "ml", "tech", "data"],
+    },
+    {
+        "nome": "Design (júnior, pleno)",
+        # Se essa variável não existir, o aviso vai pro mesmo chat do perfil de TI.
+        "chat": "TELEGRAM_CHAT_ID_DESIGN",
+        "nivel_pedacos": ["júnior", "junior", "pleno", "mid-level", "mid level"],
+        "nivel_palavras": ["jr", "pl"],
+        "nivel_tipos": ["vacancy_type_junior"],
+        "area_pedacos": [
+            "design", "motion", "ilustra", "animação", "animacao", "animator",
+            "gráfico", "grafico", "audiovisual", "vídeo", "video", "direção de arte",
+            "diretor de arte", "art director", "criativ", "creative",
+        ],
+        "area_palavras": ["ui", "ux", "arte", "art", "3d"],
+    },
+]
+
+# Se o local da vaga tiver algum destes, ela é no Brasil.
+LUGARES_BRASIL = [
+    "brasil", "brazil", "são paulo", "sao paulo", "rio de janeiro",
+    "belo horizonte", "curitiba", "porto alegre", "recife", "florianópolis",
+    "florianopolis", "campinas", "osasco", "barueri", "remoto",
+]
+
+# O token do bot é a senha dele: nunca vai escrito no código. Ele fica numa
+# variável de ambiente (no GitHub, num "secret"). os.environ.get lê a
+# variável e devolve None se ela não existir.
+TOKEN_TELEGRAM = os.environ.get("TELEGRAM_TOKEN")
+
+pasta = os.path.dirname(os.path.abspath(__file__))
+caminho_vistas = os.path.join(pasta, "vagas_vistas.json")
+
+
+# ---------- Uma função de busca por sistema ----------
+# Cada uma devolve uma lista de vagas, todas no mesmo formato:
+# {"id": ..., "titulo": ..., "local": ..., "link": ..., "tipo": ...}
+
+def buscar_greenhouse(id_empresa):
+    link = f"https://boards-api.greenhouse.io/v1/boards/{id_empresa}/jobs"
+    dados = requests.get(link, timeout=30).json()
+    vagas = []
+    for vaga in dados["jobs"]:
+        vagas.append({
+            "id": vaga["id"],
+            "titulo": vaga["title"],
+            "local": vaga["location"]["name"],
+            "link": vaga["absolute_url"],
+            "tipo": "",
+        })
+    return vagas
+
+
+def buscar_lever(id_empresa):
+    link = f"https://api.lever.co/v0/postings/{id_empresa}?mode=json"
+    dados = requests.get(link, timeout=30).json()  # aqui já vem uma lista
+    vagas = []
+    for vaga in dados:
+        vagas.append({
+            "id": vaga["id"],
+            "titulo": vaga["text"],
+            "local": vaga["categories"].get("location", ""),
+            "link": vaga["hostedUrl"],
+            "tipo": "",
+        })
+    return vagas
+
+
+def buscar_ashby(id_empresa):
+    link = f"https://api.ashbyhq.com/posting-api/job-board/{id_empresa}"
+    dados = requests.get(link, timeout=30).json()
+    vagas = []
+    for vaga in dados["jobs"]:
+        vagas.append({
+            "id": vaga["id"],
+            "titulo": vaga["title"],
+            "local": vaga["location"],
+            "link": vaga["jobUrl"],
+            "tipo": vaga.get("employmentType", ""),
+        })
+    return vagas
+
+
+def buscar_smartrecruiters(id_empresa):
+    # country=br já pede só vagas do Brasil. O site entrega no máximo
+    # 100 por vez, então o while vai pedindo a próxima página (offset)
+    # até não vir mais nada.
+    vagas = []
+    offset = 0
+    while True:
+        link = f"https://api.smartrecruiters.com/v1/companies/{id_empresa}/postings?country=br&limit=100&offset={offset}"
+        dados = requests.get(link, timeout=30).json()
+        for vaga in dados["content"]:
+            vagas.append({
+                "id": vaga["id"],
+                "titulo": vaga["name"],
+                "local": vaga["location"]["fullLocation"],
+                "link": f"https://jobs.smartrecruiters.com/{id_empresa}/{vaga['id']}",
+                "tipo": "",
+            })
+        offset = offset + 100
+        if offset >= dados["totalFound"]:
+            break
+    return vagas
+
+
+def buscar_gupy(id_empresa):
+    # A Gupy não tem um endereço só de JSON: as vagas vêm escondidas
+    # dentro da página, num bloco <script id="__NEXT_DATA__">. O re
+    # (expressões regulares) recorta esse bloco, e o json.loads lê.
+    link = f"https://{id_empresa}.gupy.io/"
+    pagina = requests.get(link, timeout=30, headers={"User-Agent": "Mozilla/5.0"}).text
+    bloco = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', pagina, re.S)
+    dados = json.loads(bloco.group(1))
+    vagas = []
+    for vaga in dados["props"]["pageProps"]["jobs"]:
+        endereco = (vaga.get("workplace") or {}).get("address") or {}
+        local = f"{endereco.get('city', '')}, {endereco.get('country', '')}"
+        vagas.append({
+            "id": vaga["id"],
+            "titulo": vaga["title"],
+            "local": local,
+            "link": f"https://{id_empresa}.gupy.io/jobs/{vaga['id']}",
+            "tipo": vaga.get("type", ""),
+        })
+    return vagas
+
+
+def buscar_workday(id_empresa):
+    # O Santander tem mais de mil vagas no mundo. Em vez de baixar todas,
+    # pedimos ao Workday só as que batem com cada palavra. Aqui é post
+    # (enviar), porque a busca vai num pacote JSON. Ele entrega 20 por
+    # vez, então o while pede a próxima página até acabar.
+    link = "https://santander.wd3.myworkdayjobs.com/wday/cxs/santander/SantanderCareers/jobs"
+    vagas = []
+    for palavra in ["estágio", "estagiário", "intern", "trainee", "júnior", "junior", "pleno", "design"]:
+        offset = 0
+        while True:
+            pedido = {"limit": 20, "offset": offset, "searchText": palavra, "appliedFacets": {}}
+            dados = requests.post(link, json=pedido, timeout=30).json()
+            for vaga in dados["jobPostings"]:
+                if "title" not in vaga:
+                    continue  # algumas vêm sem título, só com o código: pula
+                vagas.append({
+                    "id": vaga["externalPath"],
+                    "titulo": vaga["title"],
+                    "local": vaga.get("locationsText", ""),
+                    "link": "https://santander.wd3.myworkdayjobs.com/pt-BR/SantanderCareers" + vaga["externalPath"],
+                    "tipo": "",
+                })
+            if offset == 0:
+                total = dados["total"]  # o Workday só diz o total na 1ª página
+            offset = offset + 20
+            if offset >= total or offset >= 200:  # no máximo 200 por palavra
+                break
+    return vagas
+
+
+# Dicionário que liga o nome da fonte à função que busca nela.
+# Funções também podem ser guardadas numa caixinha!
+buscadores = {
+    "greenhouse": buscar_greenhouse,
+    "lever": buscar_lever,
+    "ashby": buscar_ashby,
+    "smartrecruiters": buscar_smartrecruiters,
+    "gupy": buscar_gupy,
+    "workday": buscar_workday,
+}
+
+
+# ---------- Filtros ----------
+
+def bate(titulo, pedacos, palavras):
+    # True se algum pedaço aparece no título, ou se alguma palavra
+    # aparece inteira.
+    for pedaco in pedacos:
+        if pedaco in titulo:
+            return True
+    for palavra in re.split(r"[^\w]+", titulo):  # quebra o título em palavras
+        if palavra in palavras:
+            return True
+    return False
+
+
+def serve_pro_perfil(vaga, perfil):
+    titulo = vaga["titulo"].lower()
+    nivel_ok = vaga["tipo"].lower() in perfil["nivel_tipos"] or bate(titulo, perfil["nivel_pedacos"], perfil["nivel_palavras"])
+    area_ok = bate(titulo, perfil["area_pedacos"], perfil["area_palavras"])
+    return nivel_ok and area_ok  # precisa bater o nível E a área
+
+
+def no_brasil(vaga):
+    local = (vaga["local"] or "").lower()
+    if local.strip(" ,") == "":
+        return False  # sem local: no Santander, isso é vaga de fora do Brasil
+    for lugar in LUGARES_BRASIL:
+        if lugar in local:
+            return True
+    return False
+
+
+# ---------- Telegram ----------
+
+def enviar_telegram(chat_id, texto):
+    # post (enviar) pro endereço do bot. O Telegram responde com "ok": true
+    # se a mensagem chegou.
+    link = f"https://api.telegram.org/bot{TOKEN_TELEGRAM}/sendMessage"
+    pacote = {"chat_id": chat_id, "text": texto, "disable_web_page_preview": True}
+    resposta = requests.post(link, data=pacote, timeout=30).json()
+    if not resposta["ok"]:
+        raise Exception(resposta.get("description", "erro desconhecido"))
+
+
+def dividir_mensagens(titulo, textos):
+    # O Telegram aceita no máximo 4096 letras por mensagem. Vamos enchendo
+    # uma mensagem até perto de 3500 e começamos outra.
+    mensagens = []
+    atual = titulo
+    for texto in textos:
+        if len(atual) + len(texto) > 3500:
+            mensagens.append(atual)
+            atual = ""
+        atual = atual + "\n\n" + texto
+    mensagens.append(atual.strip())
+    return mensagens
+
+
+# ---------- Programa principal ----------
+
+# 1. Carrega as vagas já vistas
+try:
+    with open(caminho_vistas, "r") as arquivo:
+        vistas = json.load(arquivo)
+except FileNotFoundError:
+    vistas = []
+
+# Pra cada perfil, guardamos as vagas novas (o texto do aviso) e as chaves
+# delas. As chaves só entram em "vistas" depois que o aviso sair, assim uma
+# falha no Telegram não faz você perder a vaga.
+novas = {}
+chaves_novas = {}
+for perfil in perfis:
+    novas[perfil["nome"]] = []
+    chaves_novas[perfil["nome"]] = []
+
+# 2. Passa por cada empresa (busca uma vez só e testa nos dois perfis)
+for empresa in empresas:
+    buscar = buscadores[empresa["fonte"]]
+
+    # Se um site estiver fora do ar ou mudar o formato, o except mostra
+    # o erro e o continue segue pra próxima empresa.
+    try:
+        vagas = buscar(empresa["id"])
+    except Exception as erro:
+        print("Erro ao buscar", empresa["nome"], "-", erro)
+        continue
+
+    # 3. Filtra e guarda só as novas
+    for vaga in vagas:
+        if not no_brasil(vaga):
+            continue
+        for perfil in perfis:
+            # A chave leva o perfil e a fonte na frente: dois sistemas podem
+            # usar o mesmo número, e uma vaga pode servir pros dois perfis.
+            chave = f"{perfil['nome']}-{empresa['fonte']}-{vaga['id']}"
+            ja_tem = chave in vistas or chave in chaves_novas[perfil["nome"]]
+            if serve_pro_perfil(vaga, perfil) and not ja_tem:
+                texto = f"{empresa['nome']} - {vaga['titulo'].strip()} ({vaga['local']})\n{vaga['link']}"
+                novas[perfil["nome"]].append(texto)
+                chaves_novas[perfil["nome"]].append(chave)
+
+# 4. Mostra na tela e avisa no Telegram, um perfil de cada vez
+for perfil in perfis:
+    lista = novas[perfil["nome"]]
+    titulo = f"{perfil['nome']}: {len(lista)} vaga(s) nova(s)"
+    print(f"\n===== {titulo} =====")
+    for texto in lista:
+        print(texto)
+
+    if len(lista) == 0:
+        continue
+
+    chat_id = os.environ.get(perfil["chat"]) or os.environ.get("TELEGRAM_CHAT_ID")
+    if TOKEN_TELEGRAM and chat_id:
+        try:
+            for mensagem in dividir_mensagens(titulo, lista):
+                enviar_telegram(chat_id, mensagem)
+            print("-> aviso enviado no Telegram")
+        except Exception as erro:
+            # Não marca como vistas: na próxima rodada ele tenta de novo.
+            print("-> erro ao enviar no Telegram:", erro)
+            continue
+    else:
+        print("-> Telegram não configurado, só mostrei na tela")
+
+    # Deu certo (ou não tem Telegram): agora sim marca como vistas
+    for chave in chaves_novas[perfil["nome"]]:
+        vistas.append(chave)
+
+# 5. Salva as vistas de volta
+with open(caminho_vistas, "w") as arquivo:
+    json.dump(vistas, arquivo)

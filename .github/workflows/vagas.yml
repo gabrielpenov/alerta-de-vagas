@@ -1,0 +1,48 @@
+# O "despertador na nuvem": o GitHub roda o vagas.py sozinho, mesmo com
+# o seu computador desligado.
+name: Alerta de vagas
+
+on:
+  schedule:
+    # De hora em hora, das 7h às 21h de Brasília (o GitHub usa o horário
+    # UTC, que é 3 horas a mais). Formato: minuto hora dia mês dia-da-semana.
+    - cron: "0 10-23,0 * * *"
+  # Botão "Run workflow" na aba Actions, pra rodar na hora que quiser.
+  workflow_dispatch:
+
+# Permissão pra salvar o vagas_vistas.json de volta no repositório.
+permissions:
+  contents: write
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixa o código
+        uses: actions/checkout@v4
+
+      - name: Instala o Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instala as bibliotecas
+        run: pip install -r requirements.txt
+
+      - name: Roda o vagas.py
+        env:
+          # Os valores ficam guardados em Settings > Secrets and variables > Actions.
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_CHAT_ID_DESIGN: ${{ secrets.TELEGRAM_CHAT_ID_DESIGN }}
+        run: python vagas.py
+
+      # Sem isso, o GitHub esqueceria as vagas vistas e avisaria tudo de novo
+      # na próxima hora.
+      - name: Salva as vagas vistas
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vagas_vistas.json
+          git diff --staged --quiet || git commit -m "Atualiza vagas vistas"
+          git push
