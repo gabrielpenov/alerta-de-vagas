@@ -12,13 +12,14 @@ Procurar vaga de estágio e júnior é entrar todo dia em dezenas de sites de ca
 
 ## O que ele faz
 
-1. **Busca** as vagas de 94 empresas: 60 do Brasil (Itaú, Santander, BTG, XP, Nubank, C6, Inter, Sicredi, PagBank, Porto, RD Saúde, iFood, UOL e outras) e 34 internacionais que contratam remoto (Canonical, GitLab, Cloudflare, Datadog, MongoDB, Supabase e outras), além do Himalayas, um site só de vagas remotas em 6 sistemas de vagas: Greenhouse, Gupy, Lever, Ashby, SmartRecruiters e Workday.
+1. **Busca** as vagas de 116 empresas: 60 do Brasil (Itaú, Santander, BTG, XP, Nubank, C6, Inter, Sicredi, PagBank, Porto, RD Saúde, iFood, UOL e outras) e 56 internacionais que contratam remoto (Canonical, GitLab, Cloudflare, Datadog, Metabase, ConsenSys, OpenAI, Supabase e outras), além do Himalayas, um site só de vagas remotas em 6 sistemas de vagas: Greenhouse, Gupy, Lever, Ashby, SmartRecruiters e Workday.
 2. **Filtra** por perfil. Cada perfil tem um nível e uma área:
    - **TI:** estágio, trainee ou júnior em software, dados, infraestrutura, cloud etc.
    - **Design:** júnior ou pleno em design, motion, UX/UI.
    - **Internacional:** estágio ou júnior em TI, 100% remoto, em empresa de fora que aceite quem está na Europa, na América Latina ou no mundo todo.
+   - **Design internacional:** design, motion e UX/UI júnior ou pleno, com as mesmas regras de remoto. Como vaga em inglês raramente diz "pleno", aceita título sem nível e recusa senior, lead, head, director e manager.
 
-   Os perfis TI e Design só pegam vagas no Brasil. O Internacional só pega vagas remotas de fora, então a mesma vaga nunca aparece duas vezes.
+   Os perfis TI e Design só pegam vagas no Brasil. Os internacionais só pegam vagas remotas de fora, então a mesma vaga nunca aparece duas vezes.
 3. **Avisa só as novas.** Cada vaga avisada vira uma linha num banco **SQLite** (`vagas.db`). Antes de avisar, o script consulta o banco com `SELECT ... WHERE chave = ?`. Se a consulta voltar vazia, a vaga é nova: ele avisa e grava com `INSERT`.
 
 ## Como rodar no computador

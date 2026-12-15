@@ -246,3 +246,33 @@ def test_buscar_himalayas(monkeypatch):
 def test_vaga_remota_de_portugal_nao_conta_como_brasil():
     # Bug pego pelo teste acima: "remoto" fazia vaga de Portugal virar brasileira.
     assert not vagas.no_brasil(vaga("x", local="Portugal (remote)"))
+
+
+# ---------- Perfil Design internacional ----------
+
+DESIGN_INTER = vagas.perfis[3]
+
+
+def test_design_internacional_aceita_sem_nivel_e_recusa_senior():
+    assert vagas.serve_pro_perfil(vaga("Product Designer"), DESIGN_INTER)
+    assert vagas.serve_pro_perfil(vaga("Motion Designer"), DESIGN_INTER)
+    assert vagas.serve_pro_perfil(vaga("Junior Graphic Designer"), DESIGN_INTER)
+    assert vagas.serve_pro_perfil(vaga("UI/UX Designer (Mid-level)"), DESIGN_INTER)
+    assert not vagas.serve_pro_perfil(vaga("Senior Product Designer"), DESIGN_INTER)
+    assert not vagas.serve_pro_perfil(vaga("Lead Brand Designer"), DESIGN_INTER)
+    assert not vagas.serve_pro_perfil(vaga("Design Manager"), DESIGN_INTER)
+    assert not vagas.serve_pro_perfil(vaga("Software Engineer"), DESIGN_INTER)
+    assert not vagas.serve_pro_perfil(vaga("C++/Rust Graphics and Windowing System Software Engineer"), DESIGN_INTER)
+
+
+def test_design_internacional_so_remoto_fora_do_brasil():
+    assert vagas.lugar_ok(vaga("x", local="Global Remote remote"), DESIGN_INTER)
+    assert not vagas.lugar_ok(vaga("x", local="New York"), DESIGN_INTER)
+    assert not vagas.lugar_ok(vaga("x", local="Brazil (remote)"), DESIGN_INTER)
+
+
+def test_perfis_antigos_continuam_iguais_sem_nivel():
+    # O "sem_nivel_ok" é só do design internacional: no Brasil, título sem
+    # nível continua de fora.
+    assert not vagas.serve_pro_perfil(vaga("Product Designer"), DESIGN)
+    assert not vagas.serve_pro_perfil(vaga("Engenheiro de Software"), TI)

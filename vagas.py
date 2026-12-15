@@ -114,6 +114,29 @@ empresas = [
     {"nome": "Zapier", "fonte": "ashby", "id": "zapier"},
     {"nome": "Synthesia", "fonte": "ashby", "id": "synthesia"},
     {"nome": "ElevenLabs", "fonte": "ashby", "id": "elevenlabs"},
+    {"nome": "Metabase", "fonte": "lever", "id": "metabase"},
+    {"nome": "ConsenSys", "fonte": "greenhouse", "id": "consensys"},
+    {"nome": "Kong", "fonte": "ashby", "id": "kong"},
+    {"nome": "Oyster", "fonte": "ashby", "id": "oyster"},
+    {"nome": "ClickUp", "fonte": "ashby", "id": "clickup"},
+    {"nome": "Cohere", "fonte": "ashby", "id": "cohere"},
+    {"nome": "Railway", "fonte": "ashby", "id": "railway"},
+    {"nome": "Sanity", "fonte": "ashby", "id": "sanity"},
+    {"nome": "1Password", "fonte": "ashby", "id": "1password"},
+    {"nome": "Ledger", "fonte": "ashby", "id": "ledger"},
+    {"nome": "OpenAI", "fonte": "ashby", "id": "openai"},
+    {"nome": "Alan", "fonte": "ashby", "id": "alan"},
+    {"nome": "Pennylane", "fonte": "ashby", "id": "pennylane"},
+    {"nome": "Qonto", "fonte": "ashby", "id": "qonto"},
+    {"nome": "Swile", "fonte": "lever", "id": "swile"},
+    {"nome": "Contentsquare", "fonte": "lever", "id": "contentsquare"},
+    {"nome": "Coinbase", "fonte": "greenhouse", "id": "coinbase"},
+    {"nome": "Dataiku", "fonte": "greenhouse", "id": "dataiku"},
+    {"nome": "PlanetScale", "fonte": "greenhouse", "id": "planetscale"},
+    {"nome": "Brave", "fonte": "greenhouse", "id": "brave"},
+    {"nome": "Honeycomb", "fonte": "greenhouse", "id": "honeycomb"},
+    {"nome": "Mirakl", "fonte": "greenhouse", "id": "mirakl"},
+    {"nome": "Turing", "fonte": "greenhouse", "id": "turing"},
     # Himalayas: site só de vagas remotas, de várias empresas. Cada vaga vem
     # com o nome da empresa dela.
     {"nome": "Himalayas", "fonte": "himalayas", "id": "todas"},
@@ -199,6 +222,29 @@ perfis = [
         "nivel_tipos": ["entry-level", "intern", "vacancy_type_internship", "vacancy_type_junior"],
         "area_pedacos": AREA_TI_PEDACOS + ["engineer", "linux"],
         "area_palavras": AREA_TI_PALAVRAS,
+    },
+    {
+        "nome": "Design internacional (remoto, júnior/pleno)",
+        "lugar": "internacional",
+        "chat": "TELEGRAM_CHAT_ID_DESIGN",  # vai pra mesma pessoa do Design
+        "sobre": (
+            "Pessoa designer procurando vaga júnior ou pleno, 100% remota, numa "
+            "empresa de fora do Brasil: motion design, design gráfico, produto e UX/UI."
+        ),
+        # Vaga de design em inglês quase nunca diz "mid-level" (pleno): costuma
+        # ser só "Product Designer". Então aceita título sem nível...
+        "sem_nivel_ok": True,
+        # ...mas recusa os que dizem que é sênior ou liderança.
+        "excluir_pedacos": ["senior", "sênior", "lead", "staff", "principal", "head of",
+                            "director", "manager", "expert"],
+        "excluir_palavras": ["sr", "vp"],
+        "nivel_pedacos": ["junior", "júnior", "mid-level", "mid level", "intermediate", "pleno"],
+        "nivel_palavras": ["jr", "mid"],
+        "nivel_tipos": ["entry-level"],
+        # "graphic design" e não só "graphic": "Graphics Engineer" é programação.
+        "area_pedacos": ["design", "motion", "illustrat", "animat", "graphic design", "video",
+                         "art director", "3d"],
+        "area_palavras": ["ui", "ux"],
     },
 ]
 
@@ -422,7 +468,15 @@ def bate(titulo, pedacos, palavras):
 
 def serve_pro_perfil(vaga, perfil):
     titulo = vaga["titulo"].lower()
-    nivel_ok = vaga["tipo"].lower() in perfil["nivel_tipos"] or bate(titulo, perfil["nivel_pedacos"], perfil["nivel_palavras"])
+    # Palavras que derrubam a vaga na hora (ex.: "senior" no perfil de design
+    # internacional). O .get devolve lista vazia nos perfis que não têm isso.
+    if bate(titulo, perfil.get("excluir_pedacos", []), perfil.get("excluir_palavras", [])):
+        return False
+    nivel_ok = (
+        perfil.get("sem_nivel_ok", False)
+        or vaga["tipo"].lower() in perfil["nivel_tipos"]
+        or bate(titulo, perfil["nivel_pedacos"], perfil["nivel_palavras"])
+    )
     area_ok = bate(titulo, perfil["area_pedacos"], perfil["area_palavras"])
     return nivel_ok and area_ok  # precisa bater o nível E a área
 
