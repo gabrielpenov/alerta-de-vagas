@@ -35,6 +35,8 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_CHAT_ID_DESIGN: ${{ secrets.TELEGRAM_CHAT_ID_DESIGN }}
+          # Opcional: sem esse secret, a nota com IA fica desligada (custo zero).
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python vagas.py
 
       # Sem isso, o GitHub esqueceria as vagas vistas e avisaria tudo de novo

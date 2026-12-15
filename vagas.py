@@ -4,6 +4,7 @@ import re
 import sqlite3
 import time
 from datetime import datetime
+import anthropic
 import requests
 
 # Cada empresa é uma ficha: o nome pra mostrar, o sistema de vagas que
@@ -91,6 +92,15 @@ perfis = [
         "nome": "TI (estágio, trainee, júnior)",
         # Nome da variável de ambiente com o chat do Telegram que recebe o aviso.
         "chat": "TELEGRAM_CHAT_ID",
+        # Quem procura vaga, em poucas linhas: é isso que a IA usa pra dar a nota.
+        # EDITE com o seu curso, o que você sabe fazer e o que você quer.
+        "sobre": (
+            "Estudante procurando estágio, trainee ou primeira vaga júnior em TI. "
+            "Interesse principal: engenharia de software e dados. "
+            "Sabe Python (APIs, JSON, SQLite, automação com GitHub Actions) "
+            "e fez um projeto de alerta de vagas com aviso no Telegram. "
+            "Mora em São Paulo; aceita presencial, híbrido ou remoto."
+        ),
         # "estági" pega estágio; "estagi" pega estagiário(a) e estagio sem acento.
         "nivel_pedacos": ["estági", "estagi", "internship", "trainee", "júnior", "junior", "entry level"],
         "nivel_palavras": ["intern", "jr"],
@@ -112,6 +122,10 @@ perfis = [
         "nome": "Design (júnior, pleno)",
         # Se essa variável não existir, o aviso vai pro mesmo chat do perfil de TI.
         "chat": "TELEGRAM_CHAT_ID_DESIGN",
+        "sobre": (
+            "Pessoa designer procurando vaga júnior ou pleno em design, "
+            "principalmente motion design, design gráfico e UX/UI."
+        ),
         "nivel_pedacos": ["júnior", "junior", "pleno", "mid-level", "mid level"],
         "nivel_palavras": ["jr", "pl"],
         "nivel_tipos": ["vacancy_type_junior"],
@@ -351,6 +365,103 @@ def dividir_mensagens(titulo, textos):
     return mensagens
 
 
+# ---------- Nota de compatibilidade (IA) ----------
+# O Claude lê o "sobre" do perfil e a lista de vagas novas e devolve uma
+# nota de 0 a 10 pra cada uma. É uma chamada só por perfil, e só quando há
+# vaga nova, então o custo fica baixo. Sem chave da Anthropic, o alerta
+# funciona igual, só que sem nota.
+
+MODELO_IA = "claude-opus-5-5"
+
+# O formato da resposta: o Claude é obrigado a devolver um JSON assim.
+FORMATO_NOTAS = {
+    "type": "object",
+    "properties": {
+        "notas": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "indice": {"type": "integer"},
+                    "nota": {"type": "integer"},
+                    "motivo": {"type": "string"},
+                },
+                "required": ["indice", "nota", "motivo"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["notas"],
+    "additionalProperties": False,
+}
+
+
+def dar_notas(perfil, lista):
+    # Sem chave (ou com a variável vazia, como fica no GitHub quando o secret
+    # não existe), a nota fica desligada: nem chama a IA, então custo zero.
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("-> IA desligada (sem chave da Anthropic), vai sem nota")
+        return
+
+    # Monta a lista numerada: o número (índice) é como a gente sabe
+    # de qual vaga é cada nota quando a resposta volta.
+    linhas = ""
+    for indice, vaga in enumerate(lista):
+        linhas += f"{indice}. {vaga['titulo']} | {vaga['empresa']} | {vaga['local']}\n"
+
+    pedido = (
+        f"Quem procura vaga:\n{perfil['sobre']}\n\n"
+        f"Vagas novas (número. título | empresa | local):\n{linhas}\n"
+        "Dê uma nota de 0 a 10 para o quanto cada vaga combina com essa pessoa, "
+        "olhando só o título, a empresa e o local (você não tem a descrição da vaga). "
+        "10 = combina muito, 0 = não tem nada a ver. "
+        "Para cada vaga, explique a nota em uma frase curta, em português."
+    )
+
+    try:
+        cliente = anthropic.Anthropic()  # lê a chave da variável ANTHROPIC_API_KEY
+        resposta = cliente.beta.messages.create(
+            model=MODELO_IA,
+            max_tokens=16000,
+            # Se o modelo recusar o pedido por segurança, a própria API tenta
+            # de novo com outro modelo ("fallback").
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            # effort "low": é uma tarefa simples, então pensa pouco e gasta menos.
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": FORMATO_NOTAS}},
+            messages=[{"role": "user", "content": pedido}],
+        )
+    except anthropic.AuthenticationError:
+        print("-> IA: chave da Anthropic inválida, vai sem nota")
+        return
+    except anthropic.RateLimitError:
+        print("-> IA: limite de uso atingido, vai sem nota")
+        return
+    except anthropic.APIStatusError as erro:
+        print(f"-> IA: erro {erro.status_code}, vai sem nota")
+        return
+    except anthropic.APIConnectionError:
+        print("-> IA: sem conexão com a Anthropic, vai sem nota")
+        return
+    except Exception:
+        # Sem chave nenhuma configurada, o SDK reclama aqui. É o normal
+        # enquanto a nota estiver desligada: não chama nada e não custa nada.
+        print("-> IA desligada (sem chave da Anthropic), vai sem nota")
+        return
+
+    if resposta.stop_reason != "end_turn":
+        print("-> IA não respondeu direito (", resposta.stop_reason, "), vai sem nota")
+        return
+
+    # Com o "format", o primeiro bloco de texto é sempre um JSON válido.
+    texto = next(bloco.text for bloco in resposta.content if bloco.type == "text")
+    for item in json.loads(texto)["notas"]:
+        indice = item["indice"]
+        if 0 <= indice < len(lista):
+            lista[indice]["nota"] = max(0, min(10, item["nota"]))  # garante 0 a 10
+            lista[indice]["motivo"] = item["motivo"]
+
+
 # ---------- Banco de dados (SQLite) ----------
 # O banco é o armário; a tabela "vagas" é uma gaveta; cada linha é a ficha
 # de uma vaga já avisada.
@@ -367,9 +478,18 @@ def abrir_banco():
             titulo   TEXT,
             local    TEXT,
             link     TEXT,
-            vista_em TEXT
+            vista_em TEXT,
+            nota     INTEGER,
+            motivo   TEXT
         )
     """)
+    # Bancos criados antes da nota não têm essas duas colunas: o ALTER TABLE
+    # acrescenta. Se a coluna já existir, o SQLite dá erro, e a gente ignora.
+    for coluna in ["nota INTEGER", "motivo TEXT"]:
+        try:
+            banco.execute(f"ALTER TABLE vagas ADD COLUMN {coluna}")
+        except sqlite3.OperationalError:
+            pass
     return banco
 
 
@@ -383,9 +503,11 @@ def ja_vista(banco, chave):
 
 def marcar_vista(banco, vaga):
     banco.execute(
-        "INSERT INTO vagas VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO vagas (chave, perfil, empresa, titulo, local, link, vista_em, nota, motivo)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (vaga["chave"], vaga["perfil"], vaga["empresa"], vaga["titulo"],
-         vaga["local"], vaga["link"], datetime.now().isoformat(timespec="seconds")),
+         vaga["local"], vaga["link"], datetime.now().isoformat(timespec="seconds"),
+         vaga["nota"], vaga["motivo"]),
     )
 
 
@@ -438,6 +560,8 @@ for empresa in empresas:
                 "titulo": vaga["titulo"].strip(),
                 "local": vaga["local"],
                 "link": vaga["link"],
+                "nota": None,
+                "motivo": None,
             })
 
 # 4. Mostra na tela e avisa no Telegram, um perfil de cada vez
@@ -445,9 +569,18 @@ for perfil in perfis:
     lista = novas[perfil["nome"]]
     titulo = f"{perfil['nome']}: {len(lista)} vaga(s) nova(s)"
     print(f"\n===== {titulo} =====")
+    # A IA dá as notas, e as vagas que mais combinam vêm primeiro.
+    # Vaga sem nota (IA desligada ou com erro) conta como -1 e vai pro fim.
+    if len(lista) > 0:
+        dar_notas(perfil, lista)
+        lista.sort(key=lambda vaga: vaga["nota"] if vaga["nota"] is not None else -1, reverse=True)
+
     textos = []
     for vaga in lista:
-        textos.append(f"{vaga['empresa']} - {vaga['titulo']} ({vaga['local']})\n{vaga['link']}")
+        texto = f"{vaga['empresa']} - {vaga['titulo']} ({vaga['local']})\n{vaga['link']}"
+        if vaga["nota"] is not None:
+            texto = f"Nota {vaga['nota']}/10: {vaga['motivo']}\n" + texto
+        textos.append(texto)
     for texto in textos:
         print(texto)
 

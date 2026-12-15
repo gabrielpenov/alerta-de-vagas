@@ -45,6 +45,19 @@ O arquivo `.github/workflows/vagas.yml` roda o script de hora em hora, das 7h à
 
 No GitHub, vá em **Settings > Secrets and variables > Actions** e crie os secrets `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` e, se quiser, `TELEGRAM_CHAT_ID_DESIGN`. Pra testar sem esperar a próxima hora, use o botão **Run workflow** na aba **Actions**.
 
+## Nota de compatibilidade com IA (opcional, desligada)
+
+O script já sabe pedir pro Claude uma nota de 0 a 10 de quanto cada vaga nova combina com o perfil. As vagas que mais combinam vêm primeiro no aviso, com uma frase explicando a nota. A IA usa o texto `"sobre"` de cada perfil no `vagas.py`.
+
+**Está desligada e não custa nada.** Sem chave da Anthropic, o script só avisa "IA desligada" e segue sem nota. A API do Claude é paga à parte, com crédito pré-pago no Console da Anthropic. Pra ligar:
+
+1. Crie uma chave em [console.anthropic.com](https://console.anthropic.com) e coloque crédito.
+2. Cadastre a chave no GitHub:
+   ```bash
+   gh secret set ANTHROPIC_API_KEY
+   ```
+3. Escolha o modelo em `MODELO_IA` no `vagas.py`. O `claude-haiku-5-5` custa centavos por mês; o `claude-opus-5-5` sai em torno de US$ 2 por mês.
+
 ## Consultar o banco
 
 O `vagas.db` guarda empresa, título, local, link e a data em que cada vaga foi avisada. Dá pra fazer perguntas pra ele em SQL:
@@ -67,4 +80,4 @@ O `id` é o pedaço do endereço de carreiras. Por exemplo, `boards.greenhouse.i
 ## Próximos passos
 
 - [x] Trocar o `vagas_vistas.json` por um banco SQLite
-- [ ] Usar IA pra dar uma nota de quanto cada vaga combina comigo
+- [x] Usar IA pra dar uma nota de quanto cada vaga combina comigo (pronto, falta ligar)
