@@ -6,7 +6,7 @@ on:
   schedule:
     # De hora em hora, das 7h às 21h de Brasília (o GitHub usa o horário
     # UTC, que é 3 horas a mais). Formato: minuto hora dia mês dia-da-semana.
-    - cron: "0 10-23,0 * * *"
+    - cron: "17 10-23,0 * * *"  # minuto 17: na hora cheia o GitHub costuma pular rodadas
   # Botão "Run workflow" na aba Actions, pra rodar na hora que quiser.
   workflow_dispatch:
 

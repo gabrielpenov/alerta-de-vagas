@@ -44,13 +44,19 @@ Sem o Telegram configurado, ele só mostra as vagas na tela.
    .venv/bin/python vagas.py
    ```
 
+### Como as mensagens chegam
+
+Cada perfil começa com uma mensagem de resumo ("💻 TI: 9 vagas novas em 8 empresas"). Depois vem **uma mensagem por empresa**, com as vagas dela juntas. O emoji no começo diz de qual perfil é: 💻 TI, 🎨 Design, 🌎💻 Internacional e 🌎🎨 Design internacional (dá pra trocar no campo `icone` do `perfis.json`). As vagas do Himalayas vêm num bloco só, com o nome da empresa na frente de cada vaga.
+
+Cada empresa é gravada no banco assim que a mensagem dela chega. Se o Telegram falhar no meio, só as que faltaram são mandadas na próxima rodada. Entre uma mensagem e outra o script espera 1 segundo, pro Telegram não achar que é spam.
+
 As vagas internacionais podem ir pra um chat separado, se você cadastrar `TELEGRAM_CHAT_ID_INTERNACIONAL`. Sem isso, vão pro seu chat.
 
 O perfil de Design pode avisar outra pessoa. Ela manda uma mensagem pro bot, você pega o chat id dela do mesmo jeito e coloca em `TELEGRAM_CHAT_ID_DESIGN`. Sem essa variável, os avisos de design vão pro seu chat.
 
 ## Rodar sozinho (GitHub Actions)
 
-O arquivo `.github/workflows/vagas.yml` roda o script de hora em hora, das 7h às 21h (horário de Brasília). Ele também salva o `vagas.db` de volta no repositório.
+O arquivo `.github/workflows/vagas.yml` roda o script de hora em hora, das 7h17 às 21h17 (horário de Brasília). O minuto quebrado é de propósito: na hora cheia o GitHub fica sobrecarregado e costuma pular rodadas agendadas. Ele também salva o `vagas.db` de volta no repositório.
 
 No GitHub, vá em **Settings > Secrets and variables > Actions** e crie os secrets `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` e, se quiser, `TELEGRAM_CHAT_ID_DESIGN`. Pra testar sem esperar a próxima hora, use o botão **Run workflow** na aba **Actions**.
 

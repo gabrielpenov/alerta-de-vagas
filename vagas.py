@@ -322,6 +322,12 @@ def enviar_telegram(chat_id, texto):
     link = f"https://api.telegram.org/bot{TOKEN_TELEGRAM}/sendMessage"
     pacote = {"chat_id": chat_id, "text": texto, "disable_web_page_preview": True}
     resposta = requests.post(link, data=pacote, timeout=30).json()
+    # Mandou rápido demais? O Telegram diz quantos segundos esperar (429).
+    # Esperamos e tentamos mais uma vez.
+    espera = resposta.get("parameters", {}).get("retry_after")
+    if not resposta["ok"] and espera and espera <= 60:
+        time.sleep(espera)
+        resposta = requests.post(link, data=pacote, timeout=30).json()
     if not resposta["ok"]:
         raise Exception(resposta.get("description", "erro desconhecido"))
 
@@ -338,6 +344,56 @@ def dividir_mensagens(titulo, textos):
         atual = atual + "\n\n" + texto
     mensagens.append(atual.strip())
     return mensagens
+
+
+# Pausa entre uma mensagem e outra, pro Telegram não achar que é spam
+# (ele aceita mais ou menos uma por segundo no mesmo chat).
+PAUSA_TELEGRAM = 1.0
+
+
+def agrupar_por_empresa(lista):
+    # Junta as vagas pela fonte de onde vieram (Itaú, Nubank, Himalayas...).
+    # Cada grupo vira uma mensagem. Os grupos com a melhor nota vêm primeiro;
+    # sem IA, vem primeiro quem abriu mais vagas.
+    grupos = {}
+    for vaga in lista:
+        grupos.setdefault(vaga.get("origem") or vaga["empresa"], []).append(vaga)
+
+    def ordem(item):
+        nome, vagas_do_grupo = item
+        notas = [v["nota"] for v in vagas_do_grupo if v["nota"] is not None]
+        melhor = max(notas) if notas else -1
+        return (-melhor, -len(vagas_do_grupo), nome.lower())
+
+    return sorted(grupos.items(), key=ordem)
+
+
+def textos_da_vaga(vaga):
+    # Uma vaga em poucas linhas. Se veio de um site com várias empresas
+    # (Himalayas), mostra o nome da empresa de verdade na frente.
+    titulo = vaga["titulo"]
+    if vaga["empresa"] != (vaga.get("origem") or vaga["empresa"]):
+        empresa = vaga["empresa"].replace(" (via Himalayas)", "")
+        titulo = f"{empresa}: {titulo}"
+    texto = f"• {titulo}\n  {vaga['local']}\n  {vaga['link']}"
+    if vaga["nota"] is not None:
+        texto = f"• Nota {vaga['nota']}/10: {vaga['motivo']}\n  {titulo}\n  {vaga['local']}\n  {vaga['link']}"
+    return texto
+
+
+def montar_mensagens(perfil, lista):
+    # Devolve [(mensagens, vagas)]: primeiro um resumo do perfil e depois
+    # um bloco por empresa. As vagas de cada bloco só são gravadas no banco
+    # depois que aquele bloco chega no Telegram.
+    icone = perfil.get("icone", "🔔")
+    grupos = agrupar_por_empresa(lista)
+    resumo = f"{icone} {perfil['nome']}\n{len(lista)} vaga(s) nova(s) em {len(grupos)} empresa(s)"
+    blocos = [([resumo], [])]
+    for nome, vagas_do_grupo in grupos:
+        titulo = f"{icone} {nome}: {len(vagas_do_grupo)} vaga(s)"
+        textos = [textos_da_vaga(v) for v in vagas_do_grupo]
+        blocos.append((dividir_mensagens(titulo, textos), vagas_do_grupo))
+    return blocos
 
 
 # ---------- Nota de compatibilidade (IA) ----------
@@ -701,36 +757,39 @@ def main():
             dar_notas(perfil, lista)
             lista.sort(key=lambda vaga: vaga["nota"] if vaga["nota"] is not None else -1, reverse=True)
 
-        textos = []
-        for vaga in lista:
-            texto = f"{vaga['empresa']} - {vaga['titulo']} ({vaga['local']})\n{vaga['link']}"
-            if vaga["nota"] is not None:
-                texto = f"Nota {vaga['nota']}/10: {vaga['motivo']}\n" + texto
-            textos.append(texto)
-        for texto in textos:
-            print(texto)
-
         if len(lista) == 0:
             continue
 
-        chat_id = os.environ.get(perfil["chat"]) or os.environ.get("TELEGRAM_CHAT_ID")
-        if TOKEN_TELEGRAM and chat_id:
-            try:
-                for mensagem in dividir_mensagens(titulo, textos):
-                    enviar_telegram(chat_id, mensagem)
-                print("-> aviso enviado no Telegram")
-            except Exception as erro:
-                # Não grava no banco: na próxima rodada ele tenta de novo.
-                print("-> erro ao enviar no Telegram:", erro)
-                continue
-        else:
-            print("-> Telegram não configurado, só mostrei na tela")
+        blocos = montar_mensagens(perfil, lista)
+        for mensagens, _ in blocos:
+            for mensagem in mensagens:
+                print(mensagem + "\n")
 
-        # 5. Deu certo (ou não tem Telegram): agora sim grava no banco.
-        # O commit é o "salvar": sem ele, as linhas novas se perdem ao fechar.
-        for vaga in lista:
-            marcar_vista(banco, vaga)
-        banco.commit()
+        chat_id = os.environ.get(perfil["chat"]) or os.environ.get("TELEGRAM_CHAT_ID")
+        if not (TOKEN_TELEGRAM and chat_id):
+            # Sem Telegram: só mostra na tela e grava tudo no banco.
+            print("-> Telegram não configurado, só mostrei na tela")
+            for vaga in lista:
+                marcar_vista(banco, vaga)
+            banco.commit()
+            continue
+
+        # 5. Uma mensagem por empresa. Cada empresa que chegou é gravada no
+        # banco na hora; se der erro no meio, as que faltaram ficam pra
+        # próxima rodada (e as que já chegaram não repetem).
+        enviadas = 0
+        try:
+            for mensagens, vagas_do_bloco in blocos:
+                for mensagem in mensagens:
+                    enviar_telegram(chat_id, mensagem)
+                    time.sleep(PAUSA_TELEGRAM)
+                for vaga in vagas_do_bloco:
+                    marcar_vista(banco, vaga)
+                banco.commit()
+                enviadas += len(vagas_do_bloco)
+            print("-> aviso enviado no Telegram")
+        except Exception as erro:
+            print(f"-> erro ao enviar no Telegram ({enviadas} de {len(lista)} vagas chegaram):", erro)
 
     banco.close()
 

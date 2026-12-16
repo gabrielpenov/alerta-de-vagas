@@ -1,6 +1,7 @@
 {
   "_ajuda": {
     "lugar": "brasil = só vagas no Brasil; internacional = só vagas remotas de fora que aceitem Europa, América Latina ou o mundo todo",
+    "icone": "emoji que aparece no começo de cada mensagem desse perfil, pra separar dev de design no Telegram",
     "chat": "nome do secret do Telegram que recebe o aviso (sem ele, vai pro TELEGRAM_CHAT_ID)",
     "sobre": "quem procura vaga, em poucas linhas; é o que a IA usa pra dar a nota. O arquivo é público: não ponha dado pessoal",
     "nivel_pedacos": "pedaços de palavra que indicam o nível; basta aparecer em qualquer lugar do título",
@@ -28,6 +29,7 @@
   "perfis": [
     {
       "nome": "TI (estágio, trainee, júnior)",
+      "icone": "💻",
       "lugar": "brasil",
       "chat": "TELEGRAM_CHAT_ID",
       "sobre": "Estudante de Engenharia de Software na FIAP (1º semestre), procurando estágio, trainee ou primeira vaga júnior em TI. Interesse principal: back-end com Python, engenharia de software e dados. Estuda Python pelo CS50P (Harvard) e back-end pelo boot.dev. Já fez projetos com Python (APIs, SQLite, testes com pytest, automação com GitHub Actions), HTML, CSS e JavaScript. Mora em São Paulo; aceita presencial, híbrido ou remoto.",
@@ -38,6 +40,7 @@
     },
     {
       "nome": "Design (júnior, pleno)",
+      "icone": "🎨",
       "lugar": "brasil",
       "chat": "TELEGRAM_CHAT_ID_DESIGN",
       "sobre": "Pessoa designer procurando vaga júnior ou pleno em design, principalmente motion design, design gráfico e UX/UI.",
@@ -48,6 +51,7 @@
     },
     {
       "nome": "Internacional (remoto, TI júnior)",
+      "icone": "🌎💻",
       "lugar": "internacional",
       "chat": "TELEGRAM_CHAT_ID_INTERNACIONAL",
       "sobre": "Estudante de Engenharia de Software na FIAP (1º semestre), procurando estágio ou primeira vaga júnior em TI, 100% remota, numa empresa de fora do Brasil. Interesse em back-end com Python, engenharia de software e dados. Estuda Python pelo CS50P (Harvard) e back-end pelo boot.dev. Já fez projetos com Python (APIs, SQLite, pytest, GitHub Actions), HTML, CSS, JavaScript e TypeScript.",
@@ -59,6 +63,7 @@
     },
     {
       "nome": "Design internacional (remoto, júnior/pleno)",
+      "icone": "🌎🎨",
       "lugar": "internacional",
       "chat": "TELEGRAM_CHAT_ID_DESIGN",
       "sobre": "Pessoa designer procurando vaga júnior ou pleno, 100% remota, numa empresa de fora do Brasil: motion design, design gráfico, produto e UX/UI.",

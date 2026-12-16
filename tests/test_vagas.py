@@ -85,6 +85,59 @@ def test_dividir_mensagens_respeita_limite_e_nao_perde_vaga():
     assert sum(m.count("https://") for m in mensagens) == 80
 
 
+def vaga_pronta(empresa, titulo, origem=None, nota=None):
+    return {"chave": f"TI-{empresa}-{titulo}", "perfil": "TI", "empresa": empresa,
+            "origem": origem or empresa, "titulo": titulo, "local": "São Paulo",
+            "link": f"https://exemplo.com/{titulo}", "nota": nota, "motivo": "combina" if nota else None}
+
+
+def test_uma_mensagem_por_empresa_com_resumo_antes():
+    perfil = {"nome": "TI", "icone": "💻"}
+    lista = [vaga_pronta("Itaú", f"Estágio {i}") for i in range(5)]
+    lista += [vaga_pronta("Nubank", "Dev Júnior")]
+    lista += [vaga_pronta("Acme (via Himalayas)", "Junior Dev", origem="Himalayas"),
+              vaga_pronta("Beta (via Himalayas)", "Junior QA", origem="Himalayas")]
+    blocos = vagas.montar_mensagens(perfil, lista)
+    resumo, itau, himalayas, nubank = blocos   # mais vagas vem primeiro
+    assert "8 vaga(s) nova(s) em 3 empresa(s)" in resumo[0][0] and resumo[1] == []
+    assert itau[0][0].startswith("💻 Itaú: 5 vaga(s)") and len(itau[1]) == 5
+    assert "Acme: Junior Dev" in himalayas[0][0] and "via Himalayas" not in himalayas[0][0]
+    assert "Itaú" not in nubank[0][0]
+
+
+def test_com_nota_a_empresa_da_melhor_vaga_vem_primeiro():
+    lista = [vaga_pronta("Itaú", "A", nota=3), vaga_pronta("Itaú", "B", nota=4),
+             vaga_pronta("Nubank", "C", nota=9)]
+    grupos = vagas.agrupar_por_empresa(lista)
+    assert [nome for nome, _ in grupos] == ["Nubank", "Itaú"]
+
+
+def test_telegram_grava_so_as_empresas_que_chegaram(monkeypatch, tmp_path):
+    enviadas = []
+
+    def telegram_falso(chat_id, texto):
+        if "Zeta" in texto:
+            raise Exception("caiu a internet")
+        enviadas.append(texto)
+
+    monkeypatch.setattr(vagas, "enviar_telegram", telegram_falso)
+    monkeypatch.setattr(vagas, "PAUSA_TELEGRAM", 0)
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "123")
+    monkeypatch.setattr(vagas, "caminho_banco", str(tmp_path / "teste.db"))
+    monkeypatch.setattr(vagas, "perfis", [p for p in vagas.perfis if p["nome"].startswith("TI")])
+    monkeypatch.setattr(vagas, "empresas", [{"nome": "Alfa", "fonte": "falsa", "id": "a"},
+                                            {"nome": "Zeta", "fonte": "falsa", "id": "z"}])
+    monkeypatch.setattr(vagas, "buscadores", {"falsa": lambda i: [
+        {"id": i, "titulo": "Estágio em Desenvolvimento de Software", "local": "São Paulo", "link": "https://x", "tipo": ""}]})
+    monkeypatch.setattr(vagas, "TOKEN_TELEGRAM", "falso")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    vagas.main()
+    assert len(enviadas) == 2   # resumo + Alfa; Zeta falhou
+    banco = vagas.abrir_banco(str(tmp_path / "teste.db"))
+    assert [e for (e,) in banco.execute("SELECT empresa FROM vagas")] == ["Alfa"]
+
+
 # ---------- Banco (SQLite) ----------
 
 def nova_vaga_para_banco(chave):

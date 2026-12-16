@@ -3,7 +3,7 @@ name: Resumo semanal
 
 on:
   schedule:
-    - cron: "0 13 * * 0"  # minuto hora dia mês dia-da-semana (0 = domingo)
+    - cron: "7 13 * * 0"  # minuto hora dia mês dia-da-semana (0 = domingo)
   workflow_dispatch:
 
 jobs:
