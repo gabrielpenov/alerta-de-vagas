@@ -213,6 +213,44 @@ def test_notas_da_ia_sao_lidas_e_limitadas_de_0_a_10(monkeypatch):
     assert lista[1]["motivo"] == "Software."
 
 
+def test_curriculo_so_entra_no_perfil_que_usa(monkeypatch):
+    monkeypatch.setenv("CURRICULO", "Sabe FastAPI")
+    lista = [dict(lista_para_nota()[1], descricao="<p>Pede&nbsp;<b>Python</b></p>")]
+    com = vagas.montar_pedido({"sobre": "Estudante", "usa_curriculo": True}, lista)
+    sem = vagas.montar_pedido({"sobre": "Designer"}, lista)
+    assert "Sabe FastAPI" in com and "Pede Python" in com
+    assert "Sabe FastAPI" not in sem
+
+
+def test_curriculo_vem_do_arquivo_ou_fica_vazio(monkeypatch, tmp_path):
+    monkeypatch.setenv("CURRICULO", "")  # é assim que o GitHub manda secret que não existe
+    monkeypatch.setattr(vagas, "pasta", str(tmp_path))
+    assert vagas.ler_curriculo() == ""
+    (tmp_path / "curriculo.txt").write_text("Do arquivo", encoding="utf-8")
+    assert vagas.ler_curriculo() == "Do arquivo"
+
+
+def test_descricao_do_greenhouse_e_limpa_e_erro_nao_derruba(monkeypatch):
+    vaga_gh = {"titulo": "Dev", "fonte": "greenhouse", "id_empresa": "x", "id_vaga": 1, "descricao": ""}
+    resposta = types.SimpleNamespace(json=lambda: {"content": "&lt;p&gt;Vaga&amp;nbsp;boa&lt;/p&gt;"})
+    monkeypatch.setattr(vagas.requests, "get", lambda *a, **k: resposta)
+    assert vagas.pegar_descricao(vaga_gh) == "Vaga boa"
+
+    def caiu(*a, **k):
+        raise Exception("fora do ar")
+
+    monkeypatch.setattr(vagas.requests, "get", caiu)
+    assert vagas.pegar_descricao(vaga_gh) == ""
+
+
+def test_muitas_vagas_vao_em_lotes(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "chave-de-mentira")
+    tamanhos = []
+    monkeypatch.setattr(vagas, "dar_notas_lote", lambda perfil, lote: tamanhos.append(len(lote)))
+    vagas.dar_notas(TI, lista_para_nota() * 23)
+    assert tamanhos == [20, 20, 6]
+
+
 # ---------- Resumo semanal ----------
 
 def test_resumo_conta_so_a_ultima_semana(tmp_path):

@@ -62,7 +62,14 @@ No GitHub, vá em **Settings > Secrets and variables > Actions** e crie os secre
 
 ## Nota de compatibilidade com IA (opcional, desligada)
 
-O script já sabe pedir pro Claude uma nota de 0 a 10 de quanto cada vaga nova combina com o perfil. As vagas que mais combinam vêm primeiro no aviso, com uma frase explicando a nota. A IA usa o texto `"sobre"` de cada perfil no `vagas.py`.
+O script já sabe pedir pro Claude uma nota de 0 a 10 de quanto cada vaga nova combina com o perfil. As vagas que mais combinam vêm primeiro no aviso, com uma frase explicando a nota.
+
+A IA compara dois lados:
+
+- **Quem procura:** o texto `"sobre"` do perfil (em `perfis.json`) e, nos perfis com `"usa_curriculo": true`, o currículo.
+- **A vaga:** título, empresa, local e a descrição completa. A descrição só é buscada pras vagas novas e com a IA ligada. A exceção é o Santander (Workday), que vai só pelo título.
+
+O currículo **não fica no repositório**, que é público. No computador ele é o arquivo `curriculo.txt` (o `.gitignore` segura) e no GitHub é o secret `CURRICULO`. Deixe contato e documentos de fora: a IA não precisa deles, e a frase que explica a nota aparece na página pública.
 
 **Está desligada e não custa nada.** Sem chave da Anthropic, o script só avisa "IA desligada" e segue sem nota. A API do Claude é paga à parte, com crédito pré-pago no Console da Anthropic. Pra ligar:
 
@@ -70,6 +77,10 @@ O script já sabe pedir pro Claude uma nota de 0 a 10 de quanto cada vaga nova c
 2. Cadastre a chave no GitHub:
    ```bash
    gh secret set ANTHROPIC_API_KEY
+   ```
+   E, se quiser a comparação com o currículo:
+   ```bash
+   gh secret set CURRICULO < curriculo.txt
    ```
 3. Pronto: o modelo já é o `claude-haiku-5-5` (em `MODELO_IA`, no `vagas.py`), que custa centavos por mês aqui.
 

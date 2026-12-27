@@ -38,6 +38,8 @@ jobs:
           TELEGRAM_CHAT_ID_INTERNACIONAL: ${{ secrets.TELEGRAM_CHAT_ID_INTERNACIONAL }}
           # Opcional: sem esse secret, a nota com IA fica desligada (custo zero).
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Opcional: o texto do currículo, que a IA compara com as vagas.
+          CURRICULO: ${{ secrets.CURRICULO }}
         run: python vagas.py
 
       - name: Gera a página das vagas
