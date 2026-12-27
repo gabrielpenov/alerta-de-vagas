@@ -19,7 +19,7 @@ def link_seguro(link):
 
 def montar_pagina(banco):
     vagas = banco.execute(
-        "SELECT vista_em, perfil, empresa, titulo, local, link, nota, motivo FROM vagas"
+        "SELECT vista_em, perfil, empresa, titulo, local, link, nota FROM vagas"
         " WHERE titulo IS NOT NULL AND fechada_em IS NULL ORDER BY vista_em DESC"
     ).fetchall()
     # As fechadas saem da lista (o link delas não funciona mais), mas contam
@@ -32,11 +32,11 @@ def montar_pagina(banco):
     ultima = vagas[0][0][:10] if vagas else "-"
 
     linhas = []
-    for vista_em, perfil, empresa, titulo, local, link, nota, motivo in vagas:
+    for vista_em, perfil, empresa, titulo, local, link, nota in vagas:
         # html.escape troca < > & " por códigos seguros: um título com
         # "<script>" vira texto, não código.
         data = f"{vista_em[8:10]}/{vista_em[5:7]}" if vista_em else ""
-        nota_html = f'<span class="nota" title="{html.escape(motivo or "")}">{nota}/10</span>' if nota is not None else ""
+        nota_html = f'<span class="nota">{nota}/10</span>' if nota is not None else ""
         linhas.append(
             f'<tr data-perfil="{html.escape(perfil or "")}">'
             f"<td class=\"data\">{data}</td>"

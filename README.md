@@ -69,7 +69,7 @@ A IA compara dois lados:
 - **Quem procura:** o texto `"sobre"` do perfil (em `perfis.json`) e, nos perfis com `"usa_curriculo": true`, o currículo.
 - **A vaga:** título, empresa, local e a descrição completa. A descrição só é buscada pras vagas novas e com a IA ligada. A exceção é o Santander (Workday), que vai só pelo título.
 
-O currículo **não fica no repositório**, que é público. No computador ele é o arquivo `curriculo.txt` (o `.gitignore` segura) e no GitHub é o secret `CURRICULO`. Deixe contato e documentos de fora: a IA não precisa deles, e a frase que explica a nota aparece na página pública.
+O currículo **não fica no repositório**, que é público. No computador ele é o arquivo `curriculo.txt` (o `.gitignore` segura) e no GitHub é o secret `CURRICULO`. Deixe contato e documentos de fora: a IA não precisa deles. A frase que explica a nota vai **só pro Telegram**: o site, os logs e o `vagas.db` são públicos e guardam só o número.
 
 **Está desligada e não custa nada.** Sem chave da Anthropic, o script só avisa "IA desligada" e segue sem nota. A API do Claude é paga à parte, com crédito pré-pago no Console da Anthropic. Pra ligar:
 

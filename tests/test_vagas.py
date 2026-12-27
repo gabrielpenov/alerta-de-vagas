@@ -251,6 +251,36 @@ def test_muitas_vagas_vao_em_lotes(monkeypatch):
     assert tamanhos == [20, 20, 6]
 
 
+def test_explicacao_da_nota_so_vai_pro_telegram(monkeypatch, tmp_path, capsys):
+    import pagina
+    enviadas = []
+
+    def notas_falsas(perfil, lista):
+        for v in lista:
+            v["nota"], v["motivo"] = 8, "SEGREDO do currículo"
+
+    monkeypatch.setattr(vagas, "dar_notas", notas_falsas)
+    monkeypatch.setattr(vagas, "enviar_telegram", lambda chat, texto: enviadas.append(texto))
+    monkeypatch.setattr(vagas, "PAUSA_TELEGRAM", 0)
+    monkeypatch.setattr(vagas, "TOKEN_TELEGRAM", "falso")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "123")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setattr(vagas, "caminho_banco", str(tmp_path / "teste.db"))
+    monkeypatch.setattr(vagas, "perfis", [p for p in vagas.perfis if p["nome"].startswith("TI")])
+    monkeypatch.setattr(vagas, "empresas", [{"nome": "Alfa", "fonte": "falsa", "id": "a"}])
+    monkeypatch.setattr(vagas, "buscadores", {"falsa": lambda i: [
+        {"id": 1, "titulo": "Estágio em Software", "local": "São Paulo", "link": "https://x", "tipo": ""}]})
+    vagas.main()
+
+    assert any("SEGREDO" in texto for texto in enviadas)      # Telegram: tem
+    tela = capsys.readouterr().out
+    assert "Nota 8/10" in tela and "SEGREDO" not in tela       # logs: só a nota
+    banco = vagas.abrir_banco(str(tmp_path / "teste.db"))
+    assert banco.execute("SELECT nota, motivo FROM vagas").fetchall() == [(8, None)]
+    site = pagina.montar_pagina(banco)
+    assert "8/10" in site and "SEGREDO" not in site            # site: só a nota
+
+
 # ---------- Resumo semanal ----------
 
 def test_resumo_conta_so_a_ultima_semana(tmp_path):
